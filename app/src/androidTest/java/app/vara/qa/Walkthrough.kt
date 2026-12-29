@@ -94,7 +94,7 @@ class Walkthrough {
     private fun firstLaunch() { Qa.shot("01-diary") }
 
     private fun newEntry() {
-        tap("New entry")
+        tapDesc("New entry")
         expect("What happened today?")
         val problem = Qa.checkStillWhenKeyboardOpens("new entry", "Save", "New entry", "Important")
         Qa.shot("02-new-entry-opens")
@@ -184,6 +184,7 @@ class Walkthrough {
 
     private fun pinGroupRename() {
         tap("Notes")
+        d.wait(Until.findObject(By.text("Health")), 6_000); settle()
         find(By.text("Health")).longClick(); settle()
         expect("Pin to the top"); Qa.shot("20-channel-menu")
         tap("Pin to the top")
@@ -221,7 +222,7 @@ class Walkthrough {
     }
 
     private fun closeAsksFirst() {
-        tap("New entry")
+        tapDesc("New entry")
         type("Writing I might keep")
         Thread.sleep(1_000)
         check(graph.drafts.load()?.text == "Writing I might keep") { "Draft not on disk: ${graph.drafts.load()}" }
@@ -237,7 +238,7 @@ class Walkthrough {
     }
 
     private fun rotation() {
-        tap("New entry")
+        tapDesc("New entry")
         type("Rotation test")
         d.setOrientationLeft(); Thread.sleep(1_500); settle()
         Qa.shot("28-rotated-editor")

@@ -47,7 +47,7 @@ adb logcat -c
 timeout 300 adb install -r old-1.0.1.apk; grant
 adb shell am start -n $PKG/app.vara.ui.MainActivity; sleep 6; shot upgrade-1-open-1.0.1
 dump > "$OUT/ui-1.0.1-diary.xml"
-tap_text "New entry"; sleep 1; shot upgrade-1b-after-tap-1s; sleep 2
+tap_text "Write an entry"; sleep 1; shot upgrade-1b-after-tap-1s; sleep 2
 adb shell input text "Update%scheck%swritten%sin%sversion%s1.0.1"; sleep 2
 shot upgrade-2-typing-in-1.0.1
 tap_text Save; sleep 3
@@ -61,7 +61,7 @@ adb shell dumpsys package $PKG | grep -E "versionName|versionCode" >> "$OUT/upgr
 
 
 # 1b. The app is closed by Android in the middle of writing
-tap_text "New entry"; sleep 3
+tap_text "Write an entry"; sleep 3
 adb shell input text "Unsaved%sdraft%skept%safter%sthe%sapp%swas%sclosed"; sleep 2
 shot draft-1-typing
 adb shell am force-stop $PKG
