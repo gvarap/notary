@@ -224,6 +224,6 @@ fun FitText(text: String, style: androidx.compose.ui.text.TextStyle = androidx.c
         text, modifier,
         style = style.merge(androidx.compose.ui.text.TextStyle(color = if (style.color.isSpecified) style.color else color)),
         maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp), maxFontSize = style.fontSize.takeIf { it.isSpecified } ?: androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp)),
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = androidx.compose.ui.unit.TextUnit(5f, androidx.compose.ui.unit.TextUnitType.Sp), maxFontSize = style.fontSize.takeIf { it.isSpecified } ?: androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp)),
     )
 }
