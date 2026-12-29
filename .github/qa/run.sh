@@ -35,6 +35,7 @@ run_walk() { # $1 = name, rest = extra args
   timeout 120 adb pull /sdcard/Android/data/$PKG/files/qa/. "$OUT/$name/" || true
   adb shell rm -rf /sdcard/Android/data/$PKG/files/qa
   adb logcat -d -b crash > "$OUT/$name-crash.txt" || true
+  adb logcat -d -v time | grep -E "app\.vara|AndroidRuntime|NotaryQA|ActivityTaskManager|InputDispatcher|DEBUG" | tail -4000 > "$OUT/$name-logcat.txt" || true
   adb logcat -c || true
 }
 
@@ -45,7 +46,8 @@ adb logcat -c
 # 1. Update from 1.0.1 with data in it
 timeout 300 adb install -r old-1.0.1.apk; grant
 adb shell am start -n $PKG/app.vara.ui.MainActivity; sleep 6; shot upgrade-1-open-1.0.1
-tap_text "New entry"; sleep 3
+dump > "$OUT/ui-1.0.1-diary.xml"
+tap_text "New entry"; sleep 1; shot upgrade-1b-after-tap-1s; sleep 2
 adb shell input text "Update%scheck%swritten%sin%sversion%s1.0.1"; sleep 2
 shot upgrade-2-typing-in-1.0.1
 tap_text Save; sleep 3
@@ -66,6 +68,9 @@ adb shell am force-stop $PKG
 adb shell am start -n $PKG/app.vara.ui.MainActivity; sleep 6; shot draft-2-after-reopen
 if dump | grep -q "Unsaved draft kept after the app was closed"; then echo "draft kept" >> "$OUT/upgrade-result.txt"; else echo "draft MISSING" >> "$OUT/upgrade-result.txt"; fi
 
+adb logcat -d -v time | grep -E "app\.vara|AndroidRuntime|ActivityTaskManager|InputDispatcher|DEBUG" | tail -3000 > "$OUT/upgrade-logcat.txt" || true
+dump > "$OUT/last-ui.xml" || true
+adb logcat -c || true
 timeout 300 adb install -r -t app-debug-androidTest.apk
 
 # 2. Backup and restore on the device
