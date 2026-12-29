@@ -56,8 +56,16 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash .github/qa/run.sh
 
-      - name: Save results to the qa-results branch
+      - name: Keep the screenshots and logs
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-walkthrough
+          path: qa-out
+          if-no-files-found: warn
+
+      - name: Save results to the qa-results branch
+        if: always() && github.ref == 'refs/heads/qa'
         run: |
           mkdir -p ../results && cp -r qa-out/. ../results/ || true
           cd ../results

@@ -2,7 +2,7 @@
 
 A fast, private diary and notes app for Android.
 
-**Version:** 1.0.2. **Runs on:** Android 11 and later; built for Android 16 (minSdk 30, targetSdk 36).
+**Version:** 1.0.3. **Runs on:** Android 11 and later; built for Android 16 (minSdk 30, targetSdk 36).
 
 - **Diary:** entries by day, with photos, files, links, voice notes and checklists. Day, week, month and quarter views, weekly, monthly and quarterly summaries, starred important entries, and "On this day" (1 week, 1 month and 1 year ago).
 - **Notes:** Telegram-style channels with topics, many notes per topic, channels grouped into groups, unlimited pinned channels you can reorder, and a picture for every channel and topic.
@@ -19,6 +19,7 @@ A fast, private diary and notes app for Android.
 
 ## What's changed
 
+- **1.0.3:** fixes found by running the app on an Android 16 emulator. The note box in a topic no longer sits under the navigation bar or behind the keyboard. The keyboard now opens by itself in every editor and form. With the largest text size on a small phone, labels like Week, Month and Quarter, screen titles, "Today" and the picture buttons no longer get squeezed or cut off. Editors no longer show black strips at the top and bottom. If saving ever fails, your writing is kept and the editor opens again instead of losing it, and a failed save from Share no longer closes the app. The New entry button is named for screen readers.
 - **1.0.2:** every place you type now opens full screen in one step and stays still when the keyboard opens. Save always keeps its full width, attachments wrap onto new lines, and unsaved writing is kept and comes back if the app closes or the phone turns.
 - **1.0.1:** the app is renamed from Vara to Notary. It installs over 1.0.0 and keeps all data. New backup files are named `Notary backup ….notary`.
 - **1.0.0:** first version.
@@ -44,6 +45,10 @@ The APK includes code for arm64-v8a and armeabi-v7a phones and x86_64 emulators.
 ## GitHub Actions
 
 Every push runs all tests and builds a debug APK, which you can download from the run's page under Artifacts. The debug build has its own app ID (`app.vara.debug`), so it installs as a separate app next to the real one and can't update it. A signed release APK is built only when the signing secrets below are set.
+
+## Emulator walkthrough
+
+`.github/workflows/qa.yml` runs the real app on an Android 16 emulator: it updates from 1.0.1 with data in it, closes the app in the middle of writing, backs up and restores, and walks through the diary, channels, topics, search, share and settings with the on-screen keyboard, on a normal phone, on a narrow phone with the largest text in dark mode, and in compact mode. It takes a screenshot at each step. Run it from the Actions tab (Emulator walkthrough, Run workflow); the screenshots and logs are under Artifacts. The steps are in `app/src/androidTest/java/app/vara/qa/` and use made-up data only.
 
 ## Releases and updates
 
