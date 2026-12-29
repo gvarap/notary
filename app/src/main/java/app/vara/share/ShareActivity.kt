@@ -59,7 +59,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
- * Opens when the user shares something to Vara from another app, and for the Quick note
+ * Opens when the user shares something to Notary from another app, and for the Quick note
  * shortcut. It saves to a topic or today's diary page, then closes.
  */
 class ShareActivity : FragmentActivity() {
@@ -95,7 +95,7 @@ class ShareActivity : FragmentActivity() {
         BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { unlocked = true }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { finish() }
-        }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Vara").setAllowedAuthenticators(auth).build())
+        }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Notary").setAllowedAuthenticators(auth).build())
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -138,7 +138,7 @@ class ShareActivity : FragmentActivity() {
         ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             LazyColumn(Modifier.padding(horizontal = 20.dp).imePadding().navigationBarsPadding()) {
                 item {
-                    Text(if (quick) "Quick note" else "Save to Vara", style = MaterialTheme.typography.headlineSmall)
+                    Text(if (quick) "Quick note" else "Save to Notary", style = MaterialTheme.typography.headlineSmall)
                     if (uris.isNotEmpty()) {
                         Text("${uris.size} ${if (uris.size == 1) "file" else "files"} attached", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -167,7 +167,7 @@ class ShareActivity : FragmentActivity() {
                 }
                 item {
                     if (ordered.size > 5) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show fewer" else "Choose another topic") }
-                    if (topics.isEmpty()) Text("Make channels in Vara to save notes into topics.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (topics.isEmpty()) Text("Make channels in Notary to save notes into topics.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.size(16.dp))
                 }
             }

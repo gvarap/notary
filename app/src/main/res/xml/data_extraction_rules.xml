@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vara makes its own complete, checked backups. Android's copy is off so a half-written database is never restored. -->
+<!-- Notary makes its own complete, checked backups. Android's copy is off so a half-written database is never restored. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

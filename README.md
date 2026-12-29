@@ -1,4 +1,4 @@
-# Vara
+# Notary
 
 A fast, private diary and notes app for Android.
 
@@ -10,10 +10,14 @@ A fast, private diary and notes app for Android.
 
 - Everything is saved on the phone the moment you type it (SQLite in write-ahead-log mode; every change is one transaction).
 - Deleting moves things to **Recently deleted** for 30 days.
-- **Backups:** one `.vara` file with the database, every original file and a manifest with SHA-256 checksums. Optional AES-256-GCM password encryption. Automatic backups go to a folder you pick (it can be a Google Drive folder), each one is read back to check it, and old ones are rotated.
+- **Backups:** one `.notary` file with the database, every original file and a manifest with SHA-256 checksums. Optional AES-256-GCM password encryption. Automatic backups go to a folder you pick (it can be a Google Drive folder), each one is read back to check it, and old ones are rotated.
 - Restoring checks every checksum and the database's integrity before touching current data, and saves the current data first.
 - A warning appears if nothing has been backed up for 3 days.
 - The app has **no internet permission**.
+
+## Name
+
+The app was first called Vara. Internal names that keep data safe across updates still use it and must not change: the application ID `app.vara`, the database file `vara.db`, the backup format `vara-backup` and the encryption marker `VARAENC1`. Backups made as Vara (`Vara backup ….vara`) still restore and are rotated with new ones.
 
 ## Build
 

@@ -48,7 +48,7 @@ class PasswordRequiredException : IOException("This backup is protected with a p
 class BackupCorruptException(message: String) : IOException(message)
 
 /**
- * Writes and reads Vara backup files.
+ * Writes and reads Notary backup files (made under the app's first name, Vara, too).
  *
  * A backup is a ZIP with `database.sqlite` (a consistent copy of all data), `files/...`
  * (photos, PDFs, voice notes, channel pictures) and `manifest.json` (versions, counts and a
@@ -140,13 +140,13 @@ class BackupManager(
         try {
             val sums = unzip(plain, dir)
             val manifestFile = File(dir, MANIFEST_ENTRY)
-            if (!manifestFile.isFile) throw BackupCorruptException("This file is not a Vara backup")
+            if (!manifestFile.isFile) throw BackupCorruptException("This file is not a Notary backup")
             val manifest = try {
                 json.decodeFromString(BackupManifest.serializer(), manifestFile.readText())
             } catch (e: Exception) {
                 throw BackupCorruptException("The backup's manifest is damaged")
             }
-            if (manifest.format != BackupManifest.FORMAT) throw BackupCorruptException("This file is not a Vara backup")
+            if (manifest.format != BackupManifest.FORMAT) throw BackupCorruptException("This file is not a Notary backup")
             if (manifest.formatVersion > BackupManifest.FORMAT_VERSION || manifest.schemaVersion > Schema.VERSION) {
                 throw SchemaTooNewException(manifest.schemaVersion, Schema.VERSION)
             }
@@ -226,7 +226,7 @@ class BackupManager(
                 }
             }
         }
-        throw BackupCorruptException("This file is not a Vara backup")
+        throw BackupCorruptException("This file is not a Notary backup")
     }
 
     private fun putFile(zip: ZipOutputStream, name: String, file: File): BackupFile {
@@ -286,7 +286,7 @@ class BackupManager(
         const val DB_ENTRY = "database.sqlite"
         const val FILES_PREFIX = "files/"
         const val MANIFEST_ENTRY = "manifest.json"
-        const val EXTENSION = "vara"
+        const val EXTENSION = BackupNames.EXTENSION
 
         private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 

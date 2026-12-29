@@ -60,7 +60,7 @@ object Notifications {
         val pi = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(context, CH_BACKUP)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Vara hasn't backed up for over 3 days")
+            .setContentTitle("Notary hasn't backed up for over 3 days")
             .setContentText("Your notes are only on this phone until it backs up. Tap to back up now.")
             .setContentIntent(pi)
             .setAutoCancel(true)

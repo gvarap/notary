@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import app.vara.core.backup.BackupManager
 import app.vara.core.backup.BackupManifest
+import app.vara.core.backup.BackupNames
 import app.vara.core.backup.RestoreResult
 import app.vara.data.SecretStore
 import app.vara.data.SettingsRepo
@@ -15,7 +16,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 /** Backups on Android: to a folder the user picked (it can be a Google Drive folder), or to one file. */
 class AndroidBackup(
@@ -35,8 +35,8 @@ class AndroidBackup(
             val s = settings.current()
             val folderUri = s.backupFolder ?: throw IOException("Choose a backup folder first")
             val tree = DocumentFile.fromTreeUri(context, Uri.parse(folderUri))
-                ?.takeIf { it.canWrite() } ?: throw IOException("Vara can't write to the backup folder any more. Choose it again.")
-            val name = "Vara backup " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HHmm")) + ".vara"
+                ?.takeIf { it.canWrite() } ?: throw IOException("Notary can't write to the backup folder any more. Choose it again.")
+            val name = BackupNames.autoBackupName(LocalDateTime.now())
             tree.findFile(name)?.delete()
             val doc = tree.createFile("application/octet-stream", name) ?: throw IOException("Could not create the backup file")
             val pw = password(s.encryptBackup)
@@ -85,9 +85,8 @@ class AndroidBackup(
     }
 
     private fun prune(tree: DocumentFile, keep: Int) {
-        val mine = tree.listFiles()
-            .filter { it.isFile && (it.name ?: "").startsWith("Vara backup ") && (it.name ?: "").endsWith(".vara") }
-            .sortedByDescending { it.name }
-        mine.drop(keep.coerceAtLeast(2)).forEach { it.delete() }
+        val files = tree.listFiles().filter { it.isFile && it.name != null }
+        val drop = BackupNames.toPrune(files.map { it.name!! }, keep).toSet()
+        files.filter { it.name in drop }.forEach { it.delete() }
     }
 }

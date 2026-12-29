@@ -174,4 +174,16 @@ class BackupManagerTest {
         assertEquals(3, r.missingFiles)
         assertEquals(snapshotOf(a.store), snapshotOf(b.store))
     }
+
+    @Test fun backupMadeUnderTheOldNameStillRestores() {
+        val a = Phone("a").apply { fill() }
+        // The 1.0.0 app was called Vara and named its files like this.
+        val old = File(a.root, "Vara backup 2026-12-29 0700.vara")
+        old.outputStream().use { a.backup.export(it, "pw123".toCharArray()) }
+        val b = Phone("b")
+        val newer = BackupManager(b.store, b.driver, b.files, File(b.root, "cache2"), { JdbcSqlDriver(it) }, "1.0.1")
+        assertEquals("1.0.0", newer.inspect(old.inputStream(), "pw123".toCharArray()).appVersion)
+        newer.restore(old.inputStream(), "pw123".toCharArray())
+        assertEquals(snapshotOf(a.store), snapshotOf(b.store))
+    }
 }

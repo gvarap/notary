@@ -49,7 +49,7 @@ object BackupCrypto {
     fun decrypt(input: InputStream, password: CharArray): InputStream {
         val din = DataInputStream(input)
         val magic = ByteArray(MAGIC.size).also { din.readFully(it) }
-        if (!magic.contentEquals(MAGIC)) throw IOException("Not an encrypted Vara backup")
+        if (!magic.contentEquals(MAGIC)) throw IOException("Not an encrypted Notary backup")
         val iterations = din.readInt()
         if (iterations !in 10_000..10_000_000) throw IOException("Damaged backup header")
         val salt = ByteArray(SALT_BYTES).also { din.readFully(it) }

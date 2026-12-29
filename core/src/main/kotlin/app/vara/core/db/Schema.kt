@@ -155,4 +155,4 @@ object Schema {
 class Migration(val from: Int, val apply: (SqlDriver) -> Unit)
 
 class SchemaTooNewException(val found: Int, val supported: Int) :
-    IllegalStateException("Data is from a newer version of Vara (schema $found, this app supports $supported). Update the app first.")
+    IllegalStateException("Data is from a newer version of Notary (schema $found, this app supports $supported). Update the app first.")

@@ -138,7 +138,7 @@ class MainActivity : FragmentActivity() {
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { prompting = false }
         })
         prompt.authenticate(
-            BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Vara").setAllowedAuthenticators(auth).build(),
+            BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Notary").setAllowedAuthenticators(auth).build(),
         )
     }
 
@@ -174,7 +174,7 @@ private fun LockScreen(onUnlock: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
             Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
             Spacer(Modifier.height(12.dp))
-            Text("Vara is locked", style = MaterialTheme.typography.headlineSmall)
+            Text("Notary is locked", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(24.dp))
             Button(onClick = onUnlock) { Text("Unlock") }
         }

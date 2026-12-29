@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Vara</string>
-    <string name="share_label">Save to Vara</string>
-    <string name="widget_label">Vara quick capture</string>
+    <string name="app_name">Notary</string>
+    <string name="share_label">Save to Notary</string>
+    <string name="widget_label">Notary quick capture</string>
     <string name="widget_description">One tap to a new diary entry or a quick note</string>
     <string name="shortcut_entry_short">Diary entry</string>
     <string name="shortcut_entry_long">New diary entry</string>

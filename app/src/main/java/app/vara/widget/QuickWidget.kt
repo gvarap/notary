@@ -56,7 +56,7 @@ class QuickWidget : GlanceAppWidget() {
                     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Image(ImageProvider(R.drawable.ic_notification), null, GlanceModifier.size(20.dp))
                         Spacer(GlanceModifier.width(8.dp))
-                        Text("Vara", style = TextStyle(fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurface, fontSize = 15.sp))
+                        Text("Notary", style = TextStyle(fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurface, fontSize = 15.sp))
                         Spacer(GlanceModifier.defaultWeight())
                         Text(
                             if (count == 1) "1 entry today" else "$count entries today",

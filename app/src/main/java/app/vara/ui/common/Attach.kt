@@ -88,7 +88,7 @@ fun rememberAttachController(onAdd: (Attachment) -> Unit, onDictated: (String) -
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { importAll(it, AttachmentKind.IMAGE) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { importAll(it, null) }
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) showVoice = true else app.toast("Vara needs the microphone to record voice notes")
+        if (ok) showVoice = true else app.toast("Notary needs the microphone to record voice notes")
     }
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onDictated)
@@ -111,7 +111,7 @@ fun rememberAttachController(onAdd: (Attachment) -> Unit, onDictated: (String) -
                     speech.launch(
                         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak, and Vara types it"),
+                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak, and Notary types it"),
                     )
                 } catch (e: Exception) {
                     app.toast("Speech to text isn't available on this phone")

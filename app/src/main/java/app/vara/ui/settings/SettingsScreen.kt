@@ -78,6 +78,7 @@ import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import app.vara.BuildConfig
 import app.vara.core.backup.BackupManifest
+import app.vara.core.backup.BackupNames
 import app.vara.core.backup.PasswordRequiredException
 import app.vara.core.backup.WrongPasswordException
 import app.vara.core.model.TrashItem
@@ -215,10 +216,10 @@ fun SettingsScreen() {
             item {
                 val bm = BiometricManager.from(app.context)
                 val can = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
-                SwitchRow(Icons.Rounded.Fingerprint, "App lock", if (can) "Fingerprint, face or your phone's PIN when you open Vara. Also hides it in recent apps." else "Set up a screen lock in Android settings first", s.appLock, enabled = can) {
+                SwitchRow(Icons.Rounded.Fingerprint, "App lock", if (can) "Fingerprint, face or your phone's PIN when you open Notary. Also hides it in recent apps." else "Set up a screen lock in Android settings first", s.appLock, enabled = can) {
                     scope.launch { g.settings.setAppLock(it) }
                 }
-                InfoRow(Icons.Rounded.Share, "Share from other apps", "In any app, tap Share and pick Vara to save a link, photo, file or text to a topic or the diary.")
+                InfoRow(Icons.Rounded.Share, "Share from other apps", "In any app, tap Share and pick Notary to save a link, photo, file or text to a topic or the diary.")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     InfoRow(Icons.Rounded.Widgets, "Home screen widget", "One tap to a new diary entry or a quick note. Long-press the app icon for the same shortcuts.", Modifier.weight(1f))
                     val awm = AppWidgetManager.getInstance(app.context)
@@ -283,7 +284,7 @@ fun SettingsScreen() {
                 ActionRow(Icons.Rounded.Delete, "Recently deleted", "Anything deleted stays here for 30 days", "Open") { app.go(Screen.Trash) }
             }
             item {
-                InfoRow(Icons.Rounded.Info, "Vara ${BuildConfig.VERSION_NAME}", "Everything is saved on this phone the moment you type it. Vara has no internet access: your data leaves the phone only in the backups you choose.")
+                InfoRow(Icons.Rounded.Info, "Notary ${BuildConfig.VERSION_NAME}", "Everything is saved on this phone the moment you type it. Notary has no internet access: your data leaves the phone only in the backups you choose.")
                 Spacer(Modifier.size(24.dp).navigationBarsPadding())
             }
         }
@@ -324,7 +325,7 @@ fun SettingsScreen() {
     }
 }
 
-private fun exportName() = "Vara export ${LocalDate.now()}.vara"
+private fun exportName() = BackupNames.exportName(LocalDate.now())
 
 @Composable
 private fun PasswordDialog(confirm: Boolean, onDismiss: () -> Unit, onDone: (String) -> Unit) {
