@@ -89,6 +89,8 @@ import app.vara.ui.rememberQuery
 import app.vara.ui.common.ConfirmDialog
 import app.vara.ui.common.EmptyState
 import app.vara.ui.common.Fmt
+import app.vara.ui.common.FormScreen
+import androidx.compose.ui.focus.focusRequester
 import app.vara.ui.common.SectionLabel
 import app.vara.ui.theme.LocalExtra
 import app.vara.widget.QuickWidgetReceiver
@@ -332,24 +334,22 @@ private fun PasswordDialog(confirm: Boolean, onDismiss: () -> Unit, onDone: (Str
     var a by remember { mutableStateOf("") }
     var b by remember { mutableStateOf("") }
     val ok = a.length >= 6 && (!confirm || a == b)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (confirm) "Backup password" else "This backup has a password") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(a, { a = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
-                if (confirm) {
-                    OutlinedTextField(b, { b = it }, label = { Text("Type it again") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
-                    Text("At least 6 characters. If you forget it, the backups can't be opened, so keep it somewhere safe.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        },
-        confirmButton = { TextButton(enabled = if (confirm) ok else a.isNotEmpty(), onClick = { onDone(a) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    FormScreen(
+        if (confirm) "Backup password" else "This backup has a password", "OK",
+        if (confirm) ok else a.isNotEmpty(), onDismiss, onConfirm = { onDone(a) },
+    ) {
+        OutlinedTextField(a, { a = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth().then(androidx.compose.ui.Modifier.focusRequester(focus)))
+        if (confirm) {
+            OutlinedTextField(b, { b = it }, label = { Text("Type it again") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+            Text("At least 6 characters. If you forget it, the backups can't be opened, so keep it somewhere safe.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { focus.requestFocus() } }
 }
 
 @Composable

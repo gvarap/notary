@@ -2,7 +2,7 @@
 
 A fast, private diary and notes app for Android.
 
-**Version:** 1.0.1. **Runs on:** Android 11 and later; built for Android 16 (minSdk 30, targetSdk 36).
+**Version:** 1.0.2. **Runs on:** Android 11 and later; built for Android 16 (minSdk 30, targetSdk 36).
 
 - **Diary:** entries by day, with photos, files, links, voice notes and checklists. Day, week, month and quarter views, weekly, monthly and quarterly summaries, starred important entries, and "On this day" (1 week, 1 month and 1 year ago).
 - **Notes:** Telegram-style channels with topics, many notes per topic, channels grouped into groups, unlimited pinned channels you can reorder, and a picture for every channel and topic.
@@ -19,6 +19,7 @@ A fast, private diary and notes app for Android.
 
 ## What's changed
 
+- **1.0.2:** every place you type now opens full screen in one step and stays still when the keyboard opens. Save always keeps its full width, attachments wrap onto new lines, and unsaved writing is kept and comes back if the app closes or the phone turns.
 - **1.0.1:** the app is renamed from Vara to Notary. It installs over 1.0.0 and keeps all data. New backup files are named `Notary backup ….notary`.
 - **1.0.0:** first version.
 
@@ -31,7 +32,7 @@ The app was first called Vara. Internal names that keep data safe across updates
 Requirements: JDK 21 and the Android SDK (platform `android-37.2`).
 
 ```
-./gradlew test            # all unit tests
+./gradlew :core:test :app:testDebugUnitTest   # all tests
 ./gradlew assembleDebug   # app/build/outputs/apk/debug/
 ./gradlew assembleRelease # needs signing, see below
 ```

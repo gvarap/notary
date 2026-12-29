@@ -70,6 +70,11 @@ import app.vara.ui.common.Avatar
 import app.vara.ui.common.ConfirmDialog
 import app.vara.ui.common.CountBadge
 import app.vara.ui.common.EmptyState
+import app.vara.ui.common.FormScreen
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import app.vara.ui.common.Fmt
 import app.vara.ui.common.PicIcons
 import app.vara.ui.common.TextInputDialog
@@ -321,7 +326,6 @@ private fun GroupActions(g: Group, isFirst: Boolean, isLast: Boolean, onDismiss:
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewChannelSheet(groups: List<Group>, onDismiss: () -> Unit) {
     val app = LocalApp.current
@@ -329,6 +333,7 @@ private fun NewChannelSheet(groups: List<Group>, onDismiss: () -> Unit) {
     var group by remember { mutableStateOf(groups.firstOrNull()?.id) }
     var created by remember { mutableStateOf<Long?>(null) }
     val hue = remember { PicIcons.hues.random() }
+    val focus = remember { FocusRequester() }
     val createdId = created
     if (createdId != null) {
         // Next step after creating: pick its picture.
@@ -337,68 +342,55 @@ private fun NewChannelSheet(groups: List<Group>, onDismiss: () -> Unit) {
         }
         return
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding()) {
-            Text("New channel", style = MaterialTheme.typography.headlineSmall)
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text("For example Diet or Kotlin jobs") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
-            Text("Group", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FormScreen("New channel", "Create", name.isNotBlank(), onDismiss, onConfirm = {
+        val n = name.trim(); val g = group
+        app.graph.scope.launch {
+            val id = app.graph.store.addChannel(n, g, Picture(PicKind.LETTER, hue = hue))
+            withContext(Dispatchers.Main) { created = id }
+        }
+    }) {
+        OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text("For example Diet or Kotlin jobs") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus))
+        Text("Group", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
             (groups.map { it.id to it.name } + (null to "No group")).forEach { (id, n) ->
                 Row(Modifier.fillMaxWidth().clickable { group = id }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = group == id, onClick = { group = id }); Text(n)
                 }
             }
-            Text("It starts with a General topic. Next you can pick its picture.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                Button(enabled = name.isNotBlank(), onClick = {
-                    val n = name.trim(); val g = group
-                    app.graph.scope.launch {
-                        val id = app.graph.store.addChannel(n, g, Picture(PicKind.LETTER, hue = hue))
-                        withContext(Dispatchers.Main) { created = id }
-                    }
-                }) { Text("Create") }
-            }
         }
+        Text("It starts with a General topic. Next you can pick its picture.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewGroupSheet(channels: List<ChannelSummary>, onDismiss: () -> Unit) {
     val app = LocalApp.current
     var name by remember { mutableStateOf("") }
     val chosen = remember { mutableStateListOf<Long>() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        LazyColumn(Modifier.padding(horizontal = 20.dp).navigationBarsPadding()) {
-            item {
-                Text("New group", style = MaterialTheme.typography.headlineSmall)
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text("For example Learning") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
-                if (channels.isNotEmpty()) Text("Channels to move into it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            items(channels, key = { it.channel.id }) { c ->
+    val focus = remember { FocusRequester() }
+    FormScreen("New group", "Create", name.isNotBlank(), onDismiss, onConfirm = {
+        val n = name.trim(); val ids = chosen.toList()
+        app.act {
+            val g = addGroup(n)
+            ids.forEach { setChannelGroup(it, g) }
+        }
+        onDismiss()
+    }) {
+        OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text("For example Learning") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus))
+        if (channels.isNotEmpty()) Text("Channels to move into it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            channels.forEach { c ->
                 val on = c.channel.id in chosen
                 Row(Modifier.fillMaxWidth().clickable { if (on) chosen.remove(c.channel.id) else chosen.add(c.channel.id) }.padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(on, null); Spacer(Modifier.width(8.dp)); Avatar(c.channel.picture, c.channel.name, 32.dp); Spacer(Modifier.width(10.dp)); Text(c.channel.name)
                 }
             }
-            item {
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Button(enabled = name.isNotBlank(), onClick = {
-                        val n = name.trim(); val ids = chosen.toList()
-                        app.act {
-                            val g = addGroup(n)
-                            ids.forEach { setChannelGroup(it, g) }
-                        }
-                        onDismiss()
-                    }) { Text("Create") }
-                }
-            }
         }
     }
+    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
 }
-

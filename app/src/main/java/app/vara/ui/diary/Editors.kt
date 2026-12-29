@@ -1,33 +1,22 @@
 package app.vara.ui.diary
 
 import android.app.DatePickerDialog
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,34 +24,37 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import app.vara.core.model.Attachment
 import app.vara.core.text.TextTools
+import app.vara.data.Draft
+import app.vara.data.DraftAttachment
 import app.vara.ui.LocalApp
-import app.vara.ui.common.AttachButtons
+import app.vara.ui.common.AttachToolbar
+import app.vara.ui.common.AttachmentChip
 import app.vara.ui.common.ConfirmDialog
+import app.vara.ui.common.EditorLayout
+import app.vara.ui.common.EditorTopBar
 import app.vara.ui.common.Fmt
-import app.vara.ui.common.PendingAttachments
+import app.vara.ui.common.FullScreenDialog
+import app.vara.ui.common.WrappingChips
 import app.vara.ui.common.rememberAttachController
 import app.vara.ui.theme.LocalExtra
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
-
-data class EntryDraft(
-    val id: Long? = null,
-    val day: LocalDate,
-    val text: String = "",
-    val starred: Boolean = false,
-    val attachments: List<Attachment> = emptyList(),
-    val createdAt: Long? = null,
-)
 
 /** Adds a checklist item to the end and puts the cursor after it. */
 fun TextFieldValue.withCheckItem(): TextFieldValue {
@@ -75,144 +67,156 @@ fun TextFieldValue.withDictation(s: String): TextFieldValue {
     return TextFieldValue(t, TextRange(t.length))
 }
 
-/**
- * Writes or edits a diary entry. Closing with unsaved changes asks first, so nothing is lost
- * by a stray swipe.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The borderless writing area used by every editor. */
 @Composable
-fun EntryEditorSheet(initial: EntryDraft, onDismiss: () -> Unit) {
-    val app = LocalApp.current
-    var text by remember { mutableStateOf(TextFieldValue(initial.text, TextRange(initial.text.length))) }
-    var starred by remember { mutableStateOf(initial.starred) }
-    var day by remember { mutableStateOf(initial.day) }
-    val atts = remember { mutableStateListOf<Attachment>().apply { addAll(initial.attachments) } }
-    var askDiscard by remember { mutableStateOf(false) }
-    val dirty = text.text != initial.text || starred != initial.starred || day != initial.day || atts.toList() != initial.attachments
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { v ->
-        if (v == androidx.compose.material3.SheetValue.Hidden && dirty) { askDiscard = true; false } else true
-    })
-    val attach = rememberAttachController(onAdd = { atts += it }, onDictated = { text = text.withDictation(it) })
-    val focus = remember { FocusRequester() }
+fun WritingField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, placeholder: String, focus: FocusRequester, minHeight: Int = 220) {
+    TextField(
+        value = value, onValueChange = onChange,
+        placeholder = { Text(placeholder) },
+        textStyle = MaterialTheme.typography.bodyLarge,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = Modifier.fillMaxWidth().heightIn(min = minHeight.dp).focusRequester(focus).testTag("writing"),
+    )
+}
 
-    fun save() {
-        val t = text.text.trimEnd()
-        if (t.isBlank() && atts.isEmpty()) {
-            app.toast("Write something or attach a file first")
-            return
-        }
-        val list = atts.toList()
-        val id = initial.id
-        app.act {
-            if (id == null) addEntry(day, t, starred, list) else updateEntry(id, t, starred, list)
-        }
-        app.diaryDay = day
-        onDismiss()
-    }
-
-    ModalBottomSheet(onDismissRequest = { if (dirty) askDiscard = true else onDismiss() }, sheetState = sheet) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()),
-        ) {
-            Text(if (initial.id == null) "New diary entry" else "Edit entry", style = MaterialTheme.typography.headlineSmall)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    Fmt.longDay(day) + (initial.createdAt?.let { " · " + Fmt.time(app.context, it) } ?: ""),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = {
-                    DatePickerDialog(app.context, { _, y, m, d -> day = LocalDate.of(y, m + 1, d) }, day.year, day.monthValue - 1, day.dayOfMonth)
-                        .apply { datePicker.maxDate = System.currentTimeMillis() + 86_400_000L * 366 }.show()
-                }) {
-                    Icon(Icons.Rounded.CalendarMonth, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("Change day")
-                }
-            }
-            OutlinedTextField(
-                value = text, onValueChange = { text = it },
-                placeholder = { Text("What happened today?") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus),
-            )
-            PendingAttachments(atts, onRemove = { atts.removeAt(it) })
-            Spacer(Modifier.size(8.dp))
-            AttachButtons(attach, onChecklist = { text = text.withCheckItem() })
-            Spacer(Modifier.size(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = starred, onClick = { starred = !starred },
-                    label = { Text("Important") },
-                    leadingIcon = { Icon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null, tint = if (starred) LocalExtra.current.star else MaterialTheme.colorScheme.onSurfaceVariant) },
-                )
-                if (initial.id != null) {
-                    TextButton(onClick = {
-                        val id = initial.id
-                        app.act { deleteEntry(id) }
-                        app.undoable("Entry deleted") { restoreEntry(id) }
-                        onDismiss()
-                    }) {
-                        Icon(Icons.Rounded.Delete, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("Delete")
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { if (dirty) askDiscard = true else onDismiss() }) { Text("Cancel") }
-                Button(onClick = ::save) { Text("Save") }
-            }
-            Spacer(Modifier.size(16.dp))
-        }
-    }
-    LaunchedEffect(Unit) { if (initial.id == null) runCatching { focus.requestFocus() } }
-    if (askDiscard) {
-        ConfirmDialog(
-            title = "Discard changes?", text = "What you wrote in this entry will be lost.", confirm = "Discard",
-            onDismiss = { askDiscard = false }, onConfirm = { askDiscard = false; onDismiss() },
-        )
+/** Puts the cursor in the writing area and shows the keyboard as soon as the editor is on screen. */
+@Composable
+fun FocusOnOpen(focus: FocusRequester) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        delay(60)
+        runCatching { focus.requestFocus() }
+        keyboard?.show()
     }
 }
 
-/** Edits a weekly, monthly or quarterly summary. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Writes the draft to disk shortly after each change, off the main thread. */
 @Composable
-fun SummarySheet(key: String, title: String, initial: String, onDismiss: () -> Unit) {
+fun AutosaveDraft(snapshot: () -> Draft) {
     val app = LocalApp.current
-    var text by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
-    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        snapshotFlow(snapshot).debounce(400).collect { d -> withContext(Dispatchers.IO) { app.graph.drafts.save(d) } }
+    }
+}
+
+/**
+ * Writes a new diary entry or edits one, full screen, in one step. Unsaved writing is kept
+ * on disk until it is saved or discarded, and closing with changes asks first.
+ */
+@Composable
+fun EntryEditor(initial: Draft, restored: Boolean, onClose: () -> Unit) {
+    val app = LocalApp.current
+    var text by remember { mutableStateOf(TextFieldValue(initial.text, TextRange(initial.text.length))) }
+    var starred by remember { mutableStateOf(initial.starred) }
+    var day by remember { mutableStateOf(initial.day?.let(LocalDate::parse) ?: LocalDate.now()) }
+    val atts = remember { mutableStateListOf<Attachment>().apply { addAll(initial.attachments.map { it.toAttachment() }) } }
+    val startAtts = remember { initial.attachments.map { it.toAttachment() } }
     var askDiscard by remember { mutableStateOf(false) }
-    val dirty = text.text != initial
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { v ->
-        if (v == androidx.compose.material3.SheetValue.Hidden && dirty) { askDiscard = true; false } else true
-    })
-    val period = when (key.first()) { 'w' -> "week"; 'm' -> "month"; else -> "quarter" }
-    ModalBottomSheet(onDismissRequest = { if (dirty) askDiscard = true else onDismiss() }, sheetState = sheet) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).imePadding().navigationBarsPadding()) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "The few things you want to remember from this $period.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 10.dp),
-            )
-            OutlinedTextField(
-                text, { text = it }, placeholder = { Text("Main events, wins, lessons") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp).focusRequester(focus),
-            )
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { if (dirty) askDiscard = true else onDismiss() }) { Text("Cancel") }
-                Button(onClick = {
-                    val t = text.text
-                    app.act { setSummary(key, t) }
-                    onDismiss()
-                }) { Text("Save") }
+    var askDelete by remember { mutableStateOf(false) }
+    val dirty = restored || text.text != initial.text || starred != initial.starred || day.toString() != (initial.day ?: day.toString()) || atts.toList() != startAtts
+    val focus = remember { FocusRequester() }
+    val attach = rememberAttachController(onAdd = { atts += it }, onDictated = { text = text.withDictation(it) })
+
+    AutosaveDraft { initial.copy(text = text.text, starred = starred, day = day.toString(), attachments = atts.map(DraftAttachment::of)) }
+
+    fun close() { if (dirty) askDiscard = true else onClose() }
+    fun save() {
+        val t = text.text.trimEnd()
+        if (t.isBlank() && atts.isEmpty()) { app.toast("Write something or attach a file first"); return }
+        val list = atts.toList(); val id = initial.id; val d = day; val s = starred
+        app.act { if (id == null) addEntry(d, t, s, list) else updateEntry(id, t, s, list) }
+        app.diaryDay = d
+        onClose()
+    }
+
+    FullScreenDialog(onDismissRequest = ::close) {
+        EditorLayout(
+            topBar = {
+                EditorTopBar(
+                    title = if (initial.id == null) "New entry" else "Edit entry",
+                    subtitle = Fmt.longDay(day) + (initial.createdAt?.let { " · " + Fmt.time(app.context, it) } ?: ""),
+                    onClose = ::close, onConfirm = ::save,
+                    menu = if (initial.id == null) null else { closeMenu ->
+                        DropdownMenuItem(text = { Text("Delete entry") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { closeMenu(); askDelete = true })
+                    },
+                )
+            },
+            details = {
+                FilterChip(
+                    selected = starred, onClick = { starred = !starred }, label = { Text("Important") },
+                    leadingIcon = {
+                        Icon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null, Modifier.size(18.dp),
+                            tint = if (starred) LocalExtra.current.star else MaterialTheme.colorScheme.onSurfaceVariant)
+                    },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        DatePickerDialog(app.context, { _, y, m, dd -> day = LocalDate.of(y, m + 1, dd) }, day.year, day.monthValue - 1, day.dayOfMonth).show()
+                    },
+                    label = { Text("Change day") },
+                    leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp)) },
+                )
+            },
+            attachments = if (atts.isEmpty()) null else {
+                { WrappingChips { atts.forEachIndexed { i, a -> AttachmentChip(a, onRemove = { atts.removeAt(i) }) } } }
+            },
+            toolbar = { AttachToolbar(attach, onChecklist = { text = text.withCheckItem() }) },
+        ) {
+            WritingField(text, { text = it }, "What happened today?", focus)
+        }
+        FocusOnOpen(focus)
+        if (askDiscard) DiscardDialog({ askDiscard = false }) { askDiscard = false; onClose() }
+        if (askDelete) {
+            ConfirmDialog("Delete this entry?", "It moves to Recently deleted, where you can restore it for 30 days.", "Delete", { askDelete = false }) {
+                val id = initial.id ?: return@ConfirmDialog
+                app.act { deleteEntry(id) }
+                app.undoable("Entry deleted") { restoreEntry(id) }
+                askDelete = false
+                onClose()
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    if (askDiscard) {
-        ConfirmDialog("Discard changes?", "Your changes to this summary will be lost.", "Discard", { askDiscard = false }) {
-            askDiscard = false; onDismiss()
+}
+
+@Composable
+fun DiscardDialog(onKeep: () -> Unit, onDiscard: () -> Unit) {
+    ConfirmDialog("Discard changes?", "What you wrote here since the last save will be lost.", "Discard", onKeep, onDiscard)
+}
+
+/** Edits a weekly, monthly or quarterly summary, full screen. */
+@Composable
+fun SummaryEditor(initial: Draft, restored: Boolean, onClose: () -> Unit) {
+    val app = LocalApp.current
+    var text by remember { mutableStateOf(TextFieldValue(initial.text, TextRange(initial.text.length))) }
+    var askDiscard by remember { mutableStateOf(false) }
+    val dirty = restored || text.text != initial.originalText
+    val focus = remember { FocusRequester() }
+    val key = initial.summaryKey ?: return
+    val period = when (key.first()) { 'w' -> "week"; 'm' -> "month"; else -> "quarter" }
+
+    AutosaveDraft { initial.copy(text = text.text) }
+
+    fun close() { if (dirty) askDiscard = true else onClose() }
+
+    FullScreenDialog(onDismissRequest = ::close) {
+        EditorLayout(
+            topBar = {
+                EditorTopBar(
+                    title = initial.summaryTitle ?: "Summary",
+                    subtitle = "The few things to remember from this $period",
+                    onClose = ::close,
+                    onConfirm = { val t = text.text; app.act { setSummary(key, t) }; onClose() },
+                )
+            },
+        ) {
+            WritingField(text, { text = it }, "Main events, wins, lessons", focus)
         }
+        FocusOnOpen(focus)
+        if (askDiscard) DiscardDialog({ askDiscard = false }) { askDiscard = false; onClose() }
     }
 }

@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -121,6 +122,23 @@ fun rememberAttachController(onAdd: (Attachment) -> Unit, onDictated: (String) -
     }
 }
 
+/** Icon buttons for the toolbar above the keyboard in the full-screen editors. */
+@Composable
+fun androidx.compose.foundation.layout.RowScope.AttachToolbar(c: AttachController, onChecklist: () -> Unit, extra: (@Composable () -> Unit)? = null) {
+    ToolIcon(Icons.Rounded.AddPhotoAlternate, "Add photo", c.photo)
+    ToolIcon(Icons.Rounded.AttachFile, "Attach file", c.file)
+    ToolIcon(Icons.Rounded.AddLink, "Add link", c.link)
+    ToolIcon(Icons.Rounded.Mic, "Record voice note", c.voice)
+    ToolIcon(Icons.Rounded.RecordVoiceOver, "Speak to type", c.dictate)
+    ToolIcon(Icons.Rounded.CheckBox, "Add checklist item", onChecklist)
+    extra?.invoke()
+}
+
+@Composable
+fun ToolIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onClick) { Icon(icon, label, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
 /** The row of attach buttons under an editor. */
 @Composable
 fun AttachButtons(c: AttachController, onChecklist: () -> Unit, modifier: Modifier = Modifier) {
@@ -147,26 +165,18 @@ private fun SmallTonal(label: String, icon: androidx.compose.ui.graphics.vector.
 private fun LinkDialog(onDismiss: () -> Unit, onAdd: (Attachment) -> Unit) {
     var url by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add a link") },
-        text = {
-            Column {
-                OutlinedTextField(url, { url = it }, label = { Text("Link address") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(title, { title = it }, label = { Text("Title (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = url.isNotBlank(), onClick = {
-                val u = url.trim().let { if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it" }
-                val host = u.removePrefix("https://").removePrefix("http://").substringBefore('/')
-                onAdd(Attachment(kind = AttachmentKind.LINK, url = u, name = title.trim().ifEmpty { host }, extractState = Attachment.EXTRACT_NONE))
-            }) { Text("Add") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    fun add() {
+        val u = url.trim().let { if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it" }
+        val host = u.removePrefix("https://").removePrefix("http://").substringBefore('/')
+        onAdd(Attachment(kind = AttachmentKind.LINK, url = u, name = title.trim().ifEmpty { host }, extractState = Attachment.EXTRACT_NONE))
+    }
+    FormScreen("Add a link", "Add", url.isNotBlank(), onDismiss, ::add) {
+        OutlinedTextField(url, { url = it }, label = { Text("Link address") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth().focusRequester(focus))
+        OutlinedTextField(title, { title = it }, label = { Text("Title (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    }
+    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
 }
 
 @Composable

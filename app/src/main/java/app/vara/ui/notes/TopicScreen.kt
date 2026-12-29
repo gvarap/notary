@@ -79,12 +79,33 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.TextRange
+import app.vara.data.Draft
+import app.vara.data.DraftAttachment
+import app.vara.ui.common.AttachToolbar
+import app.vara.ui.common.AttachmentChip
+import app.vara.ui.common.EditorLayout
+import app.vara.ui.common.EditorTopBar
+import app.vara.ui.common.FullScreenDialog
+import app.vara.ui.common.WrappingChips
+import app.vara.ui.diary.AutosaveDraft
+import app.vara.ui.diary.DiscardDialog
+import app.vara.ui.diary.FocusOnOpen
+import app.vara.ui.diary.WritingField
+import androidx.compose.ui.focus.FocusRequester
 import app.vara.core.model.Attachment
 import app.vara.core.model.Note
 import app.vara.core.text.TextTools
 import app.vara.ui.LocalApp
 import app.vara.ui.rememberQuery
-import app.vara.ui.common.AttachButtons
 import app.vara.ui.common.AttachmentsView
 import app.vara.ui.common.ConfirmDialog
 import app.vara.ui.common.EmptyState
@@ -116,9 +137,8 @@ fun TopicScreen(topicId: Long, focusNote: Long?) {
     val dims = LocalDims.current
     val loc = rememberQuery(topicId) { location(topicId) }
     val notes = rememberQuery(topicId) { notes(topicId) }
-    var editing by remember { mutableStateOf<Note?>(null) }
     var picture by remember { mutableStateOf(false) }
-    var text by remember { mutableStateOf(TextFieldValue("")) }
+    var text by rememberSaveable(topicId, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val pending = remember { mutableStateListOf<Attachment>() }
     var attachSheet by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
@@ -154,7 +174,7 @@ fun TopicScreen(topicId: Long, focusNote: Long?) {
     }
 
     if (loc == null) return
-    Column(Modifier.fillMaxSize().imePadding()) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { app.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             TopicPic(loc.topic.picture, loc.topic.name, 40.dp, onClick = { picture = true })
@@ -197,16 +217,25 @@ fun TopicScreen(topicId: Long, focusNote: Long?) {
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp))
                             }
                         }
-                        is FeedRow.Item -> NoteBubble(r.note, highlight = r.note.id == focusNote, onOpen = { editing = r.note })
+                        is FeedRow.Item -> NoteBubble(r.note, highlight = r.note.id == focusNote, onOpen = { app.openNote(r.note) })
                     }
                 }
             }
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.navigationBarsPadding().padding(if (dims.compact) 4.dp else 6.dp)) {
+            Column(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(if (dims.compact) 4.dp else 6.dp)) {
                 PendingAttachments(pending, onRemove = { pending.removeAt(it) })
                 Row(verticalAlignment = Alignment.Bottom) {
-                    IconButton(onClick = { attachSheet = true }) { Icon(Icons.Rounded.AttachFile, "Attach photo, file, link, voice or checklist") }
+                    Box {
+                        IconButton(onClick = { attachSheet = true }) { Icon(Icons.Rounded.AttachFile, "Attach photo, file, link, voice or checklist") }
+                        DropdownMenu(attachSheet, onDismissRequest = { attachSheet = false }) {
+                            listOf(
+                                "Photo" to attach.photo, "File" to attach.file, "Link" to attach.link,
+                                "Voice note" to attach.voice, "Speak to type" to attach.dictate,
+                                "Checklist item" to { text = text.withCheckItem() },
+                            ).forEach { (label, action) -> DropdownMenuItem(text = { Text(label) }, onClick = { attachSheet = false; action() }) }
+                        }
+                    }
                     TextField(
                         value = text, onValueChange = { text = it },
                         placeholder = { Text("Write a note") },
@@ -228,16 +257,7 @@ fun TopicScreen(topicId: Long, focusNote: Long?) {
         }
     }
 
-    if (attachSheet) {
-        ModalBottomSheet(onDismissRequest = { attachSheet = false }) {
-            Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
-                Text("Attach", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
-                AttachButtons(attach, onChecklist = { text = text.withCheckItem(); attachSheet = false })
-            }
-        }
-    }
     if (picture) PictureSheet(false, loc.topic.name, loc.topic.picture, onChange = { p -> app.act { setTopicPicture(topicId, p) } }) { picture = false }
-    editing?.let { NoteSheet(it) { editing = null } }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -289,105 +309,117 @@ private fun presets(now: LocalDateTime = LocalDateTime.now()): List<Preset> {
 
 private fun LocalDateTime.millis() = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-/** Edit, pin, remind, move or delete a note. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** Edit, pin, remind, move or delete a note, full screen. */
 @Composable
-fun NoteSheet(note: Note, onDismiss: () -> Unit) {
+fun NoteEditor(initial: Draft, restored: Boolean, onClose: () -> Unit) {
     val app = LocalApp.current
-    var text by remember { mutableStateOf(TextFieldValue(note.text)) }
-    var pinned by remember { mutableStateOf(note.pinned) }
-    var remindAt by remember { mutableStateOf(note.remindAt) }
-    val atts = remember { mutableStateListOf<Attachment>().apply { addAll(note.attachments) } }
+    val noteId = initial.id ?: return
+    var text by remember { mutableStateOf(TextFieldValue(initial.text, TextRange(initial.text.length))) }
+    var pinned by remember { mutableStateOf(initial.pinned) }
+    var remindAt by remember { mutableStateOf(initial.remindAt) }
+    val atts = remember { mutableStateListOf<Attachment>().apply { addAll(initial.attachments.map { it.toAttachment() }) } }
+    val startAtts = remember { initial.attachments.map { it.toAttachment() } }
     var askDiscard by remember { mutableStateOf(false) }
+    var askDelete by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
-    val dirty = text.text != note.text || pinned != note.pinned || remindAt != note.remindAt || atts.toList() != note.attachments
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { v ->
-        if (v == androidx.compose.material3.SheetValue.Hidden && dirty) { askDiscard = true; false } else true
-    })
+    var remindMenu by remember { mutableStateOf(false) }
+    val dirty = restored || text.text != initial.text || pinned != initial.pinned || remindAt != initial.remindAt || atts.toList() != startAtts
+    val focus = remember { FocusRequester() }
     val attach = rememberAttachController(onAdd = { atts += it }, onDictated = { text = text.withDictation(it) })
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (!ok) app.toast("Reminders need notifications. You can allow them in Android settings.")
     }
 
+    AutosaveDraft { initial.copy(text = text.text, pinned = pinned, remindAt = remindAt, attachments = atts.map(DraftAttachment::of)) }
+
+    fun close() { if (dirty) askDiscard = true else onClose() }
     fun save() {
         val t = text.text.trimEnd()
         if (t.isBlank() && atts.isEmpty()) { app.toast("Write something or attach a file first"); return }
         val list = atts.toList(); val p = pinned; val r = remindAt
-        app.act { updateNote(note.id, t, list, p, r) }
+        app.act { updateNote(noteId, t, list, p, r) }
         if (r != null && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(app.context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
-        if (r != null && r != note.remindAt) app.message("Reminder set for " + Fmt.whenFull(app.context, r))
-        onDismiss()
+        if (r != null && r != initial.remindAt) app.message("Reminder set for " + Fmt.whenFull(app.context, r))
+        onClose()
+    }
+    fun pickDateTime() {
+        val now = LocalDateTime.now()
+        DatePickerDialog(app.context, { _, y, m, d ->
+            TimePickerDialog(app.context, { _, h, min ->
+                val at = LocalDateTime.of(y, m + 1, d, h, min)
+                if (at.isAfter(LocalDateTime.now())) remindAt = at.millis() else app.toast("Pick a time in the future")
+            }, 9, 0, DateFormat.is24HourFormat(app.context)).show()
+        }, now.year, now.monthValue - 1, now.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() - 1000 }.show()
     }
 
-    ModalBottomSheet(onDismissRequest = { if (dirty) askDiscard = true else onDismiss() }, sheetState = sheet) {
-        Column(Modifier.padding(horizontal = 20.dp).imePadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
-            Text("Edit note", style = MaterialTheme.typography.headlineSmall)
-            Text(Fmt.whenFull(app.context, note.createdAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp))
-            OutlinedTextField(
-                text, { text = it }, placeholder = { Text("Write a note") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
-            )
-            PendingAttachments(atts, onRemove = { atts.removeAt(it) })
-            Spacer(Modifier.size(6.dp))
-            AttachButtons(attach, onChecklist = { text = text.withCheckItem() })
-            Row(Modifier.padding(top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Notifications, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(6.dp))
-                Text(remindAt?.let { "Reminder: " + Fmt.whenFull(app.context, it) } ?: "Remind me", style = MaterialTheme.typography.bodyMedium)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                presets().forEach { p ->
-                    val ms = p.at.millis()
-                    FilterChip(selected = remindAt == ms, onClick = { remindAt = ms }, label = { Text(p.label) })
-                }
-                FilterChip(selected = false, onClick = {
-                    val now = LocalDateTime.now()
-                    DatePickerDialog(app.context, { _, y, m, d ->
-                        TimePickerDialog(app.context, { _, h, min ->
-                            val at = LocalDateTime.of(y, m + 1, d, h, min)
-                            if (at.isAfter(LocalDateTime.now())) remindAt = at.millis() else app.toast("Pick a time in the future")
-                        }, 9, 0, DateFormat.is24HourFormat(app.context)).show()
-                    }, now.year, now.monthValue - 1, now.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() - 1000 }.show()
-                }, label = { Text("Pick a date and time") })
-                if (remindAt != null) FilterChip(selected = false, onClick = { remindAt = null }, label = { Text("No reminder") })
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    FullScreenDialog(onDismissRequest = ::close) {
+        EditorLayout(
+            topBar = {
+                EditorTopBar(
+                    title = "Edit note",
+                    subtitle = initial.createdAt?.let { Fmt.whenFull(app.context, it) },
+                    onClose = ::close, onConfirm = ::save,
+                    menu = { closeMenu ->
+                        DropdownMenuItem(text = { Text("Move to another topic") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, null) },
+                            onClick = { closeMenu(); moving = true })
+                        DropdownMenuItem(text = { Text("Delete note") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                            onClick = { closeMenu(); askDelete = true })
+                    },
+                )
+            },
+            details = {
                 FilterChip(selected = pinned, onClick = { pinned = !pinned }, label = { Text(if (pinned) "Pinned" else "Pin") },
                     leadingIcon = { Icon(Icons.Rounded.PushPin, null, Modifier.size(18.dp)) })
-                IconButton(onClick = { moving = true }) { Icon(Icons.AutoMirrored.Rounded.DriveFileMove, "Move to another topic") }
-                IconButton(onClick = {
-                    app.act { deleteNote(note.id) }
-                    app.undoable("Note deleted") { restoreNote(note.id) }
-                    onDismiss()
-                }) { Icon(Icons.Rounded.Delete, "Delete note") }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { if (dirty) askDiscard = true else onDismiss() }) { Text("Cancel") }
-                Button(onClick = ::save) { Text("Save") }
+                Box {
+                    FilterChip(
+                        selected = remindAt != null, onClick = { remindMenu = true },
+                        label = { Text(remindAt?.let { "Remind " + Fmt.whenFull(app.context, it) } ?: "Remind me") },
+                        leadingIcon = { Icon(Icons.Rounded.Notifications, null, Modifier.size(18.dp)) },
+                    )
+                    DropdownMenu(remindMenu, onDismissRequest = { remindMenu = false }) {
+                        presets().forEach { p -> DropdownMenuItem(text = { Text(p.label) }, onClick = { remindAt = p.at.millis(); remindMenu = false }) }
+                        DropdownMenuItem(text = { Text("Pick a date and time") }, onClick = { remindMenu = false; pickDateTime() })
+                        if (remindAt != null) DropdownMenuItem(text = { Text("No reminder") }, onClick = { remindAt = null; remindMenu = false })
+                    }
+                }
+            },
+            attachments = if (atts.isEmpty()) null else {
+                { WrappingChips { atts.forEachIndexed { i, a -> AttachmentChip(a, onRemove = { atts.removeAt(i) }) } } }
+            },
+            toolbar = { AttachToolbar(attach, onChecklist = { text = text.withCheckItem() }) },
+        ) {
+            WritingField(text, { text = it }, "Write a note", focus)
+        }
+        FocusOnOpen(focus)
+        if (askDiscard) DiscardDialog({ askDiscard = false }) { askDiscard = false; onClose() }
+        if (askDelete) {
+            ConfirmDialog("Delete this note?", "It moves to Recently deleted, where you can restore it for 30 days.", "Delete", { askDelete = false }) {
+                app.act { deleteNote(noteId) }
+                app.undoable("Note deleted") { restoreNote(noteId) }
+                askDelete = false
+                onClose()
             }
         }
+        if (moving) MoveNoteSheet(noteId, initial.text, onDismiss = { moving = false }) { onClose() }
     }
-    if (askDiscard) ConfirmDialog("Discard changes?", "Your changes to this note will be lost.", "Discard", { askDiscard = false }) { askDiscard = false; onDismiss() }
-    if (moving) MoveNoteSheet(note, onDismiss = { moving = false }) { onDismiss() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MoveNoteSheet(note: Note, onDismiss: () -> Unit, onMoved: () -> Unit) {
+private fun MoveNoteSheet(noteId: Long, @Suppress("UNUSED_PARAMETER") text: String, onDismiss: () -> Unit, onMoved: () -> Unit) {
     val app = LocalApp.current
     val all = rememberQuery { topicsByActivity() } ?: emptyList()
     ModalBottomSheet(onDismissRequest = onDismiss) {
         LazyColumn(Modifier.navigationBarsPadding()) {
             item { Text("Move to", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
-            items(all.filter { it.topic.id != note.topicId }, key = { it.topic.id }) { l ->
+            items(all, key = { it.topic.id }) { l ->
                 ListItem(
                     headlineContent = { Text("${l.channel.name} › ${l.topic.name}") },
                     leadingContent = { TopicPic(l.topic.picture, l.topic.name, 32.dp) },
                     modifier = Modifier.clickable {
-                        app.act { moveNote(note.id, l.topic.id) }
+                        app.act { moveNote(noteId, l.topic.id) }
                         app.message("Moved to ${l.channel.name} › ${l.topic.name}")
                         onDismiss(); onMoved()
                     },

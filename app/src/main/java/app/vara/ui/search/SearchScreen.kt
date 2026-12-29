@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -98,7 +99,7 @@ fun SearchScreen() {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchFilter.entries.forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) }) }
         }
-        LazyColumn(contentPadding = PaddingValues(horizontal = dims.screenPad, vertical = 4.dp), modifier = Modifier.weight(1f)) {
+        LazyColumn(contentPadding = PaddingValues(horizontal = dims.screenPad, vertical = 4.dp), modifier = Modifier.weight(1f).imePadding()) {
             if (query.isBlank() && filter == SearchFilter.ALL) {
                 if (tags.isNotEmpty()) {
                     item { SectionLabel("Your tags") }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -59,6 +60,11 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.vara.data.AppSettings
+import app.vara.data.Draft
+import app.vara.ui.diary.EntryEditor
+import app.vara.ui.diary.SummaryEditor
+import app.vara.ui.notes.NoteEditor
+import androidx.compose.runtime.key
 import app.vara.graph
 import app.vara.ui.common.SaveChip
 import app.vara.ui.common.SaveState
@@ -85,7 +91,14 @@ class MainActivity : FragmentActivity() {
             val s = settings ?: return@setContent
             val scope = rememberCoroutineScope()
             val ctx = LocalContext.current
-            val state = remember { AppState(g, ctx, scope).also { appState = it; handle(intent, it) } }
+            val state = remember {
+                AppState(g, ctx, scope).also { st ->
+                    appState = st
+                    // Writing that wasn't saved when the app last closed comes back in its editor.
+                    g.drafts.load()?.let { d -> st.openEditor(d, restored = true) }
+                    handle(intent, st)
+                }
+            }
             LaunchedEffect(s.appLock) {
                 if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!s.appLock)
                 AppLock.enabled = s.appLock
@@ -95,7 +108,19 @@ class MainActivity : FragmentActivity() {
                 CompositionLocalProvider(LocalApp provides state) {
                     Box(Modifier.fillMaxSize()) {
                         Root(state, s)
-                        if (s.appLock && AppLock.locked) LockScreen(onUnlock = { authenticate() })
+                        val locked = s.appLock && AppLock.locked
+                        if (locked) LockScreen(onUnlock = { authenticate() })
+                        val d = state.editor
+                        if (d != null && !locked) {
+                            key(d) {
+                                when (d.kind) {
+                                    Draft.ENTRY -> EntryEditor(d, state.editorRestored, state::closeEditor)
+                                    Draft.NOTE -> NoteEditor(d, state.editorRestored, state::closeEditor)
+                                    Draft.SUMMARY -> SummaryEditor(d, state.editorRestored, state::closeEditor)
+                                    else -> state.closeEditor()
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -206,7 +231,7 @@ private fun Root(state: AppState, s: AppSettings) {
         },
         contentWindowInsets = WindowInsets.systemBars,
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding(), bottom = if (isRoot) pad.calculateBottomPadding() else 0.dp)) {
+        Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding(), bottom = if (isRoot) pad.calculateBottomPadding() else 0.dp).consumeWindowInsets(pad)) {
             when (top) {
                 Screen.Diary -> DiaryScreen(header = { TopHeader("Diary", s) })
                 Screen.Notes -> NotesScreen(header = { TopHeader("Notes", s) })

@@ -18,6 +18,10 @@ import androidx.core.content.FileProvider
 import app.vara.Graph
 import app.vara.core.model.Attachment
 import app.vara.core.model.AttachmentKind
+import app.vara.core.model.Entry
+import app.vara.core.model.Note
+import app.vara.data.Draft
+import app.vara.data.DraftAttachment
 import app.vara.core.store.VaraStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +51,42 @@ class AppState(val graph: Graph, val context: Context, private val uiScope: Coro
 
     /** A request from outside (widget, shortcut) to open the new entry editor. */
     var pendingNewEntry by mutableStateOf(false)
+
+    /** The editor open on top of everything, if any, and whether it came back from an unsaved draft. */
+    var editor by mutableStateOf<Draft?>(null)
+        private set
+    var editorRestored by mutableStateOf(false)
+        private set
+
+    fun openEditor(d: Draft, restored: Boolean = false) {
+        graph.drafts.open()
+        editorRestored = restored
+        editor = d
+    }
+
+    fun closeEditor() {
+        editor = null
+        graph.scope.launch { graph.drafts.clear() }
+    }
+
+    fun newEntry(day: LocalDate) = openEditor(Draft(kind = Draft.ENTRY, day = day.toString()))
+
+    fun editEntry(e: Entry) = openEditor(
+        Draft(Draft.ENTRY, id = e.id, day = e.day.toString(), text = e.text, originalText = e.text, starred = e.starred,
+            createdAt = e.createdAt, attachments = e.attachments.map(DraftAttachment::of)),
+    )
+
+    fun openNote(n: Note) = openEditor(
+        Draft(Draft.NOTE, id = n.id, text = n.text, originalText = n.text, pinned = n.pinned, remindAt = n.remindAt,
+            createdAt = n.createdAt, attachments = n.attachments.map(DraftAttachment::of)),
+    )
+
+    fun openSummary(key: String, title: String) {
+        uiScope.launch {
+            val cur = withContext(Dispatchers.IO) { graph.store.summary(key) } ?: ""
+            openEditor(Draft(Draft.SUMMARY, summaryKey = key, summaryTitle = title, text = cur, originalText = cur))
+        }
+    }
 
     val top: Screen get() = stack.last()
     val root: Screen get() = stack.first()

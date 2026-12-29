@@ -54,7 +54,7 @@ class MaintenanceWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         val g = applicationContext.graph
         val cutoff = System.currentTimeMillis() - VaraStore.TRASH_DAYS * 24L * 60 * 60 * 1000
         g.store.purgeDeleted(cutoff)
-        g.files.deleteOrphans(g.store.referencedFiles())
+        g.files.deleteOrphans(g.store.referencedFiles() + g.drafts.files())
         g.reminders.rescheduleAll()
         val s = g.settings.current()
         if (s.backupStale(System.currentTimeMillis())) Notifications.backupStale(applicationContext)

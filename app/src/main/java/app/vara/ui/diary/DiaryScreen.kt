@@ -79,22 +79,13 @@ import java.time.format.TextStyle
 fun DiaryScreen(header: @Composable () -> Unit) {
     val app = LocalApp.current
     val dims = LocalDims.current
-    var editing by remember { mutableStateOf<EntryDraft?>(null) }
-    var summary by remember { mutableStateOf<Triple<String, String, String>?>(null) }
-
     LaunchedEffect(app.pendingNewEntry) {
         if (app.pendingNewEntry) {
             app.pendingNewEntry = false
-            editing = EntryDraft(day = LocalDate.now())
+            app.newEntry(LocalDate.now())
         }
     }
-
-    val openSummary: (String, String) -> Unit = { key, title ->
-        app.graph.scope.launch {
-            val cur = app.graph.store.summary(key) ?: ""
-            summary = Triple(key, title, cur)
-        }
-    }
+    val openSummary: (String, String) -> Unit = { key, title -> app.openSummary(key, title) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -115,27 +106,24 @@ fun DiaryScreen(header: @Composable () -> Unit) {
                 }
             }
             when (app.diaryMode) {
-                DiaryMode.DAY -> dayView(this, app.diaryDay, onEdit = { editing = it.toDraft() }, onNew = { editing = EntryDraft(day = app.diaryDay.coerceAtMost(LocalDate.now())) })
+                DiaryMode.DAY -> dayView(this, app.diaryDay, onEdit = { app.editEntry(it) }, onNew = { app.newEntry(app.diaryDay.coerceAtMost(LocalDate.now())) })
                 DiaryMode.WEEK -> weekView(this, openSummary)
                 DiaryMode.MONTH -> monthView(this, openSummary)
                 DiaryMode.QUARTER -> quarterView(this, openSummary)
             }
         }
         ExtendedFloatingActionButton(
-            onClick = { editing = EntryDraft(day = if (app.diaryMode == DiaryMode.DAY) app.diaryDay.coerceAtMost(LocalDate.now()) else LocalDate.now()) },
+            onClick = { app.newEntry(if (app.diaryMode == DiaryMode.DAY) app.diaryDay.coerceAtMost(LocalDate.now()) else LocalDate.now()) },
             icon = { Icon(Icons.Rounded.Edit, null) },
             text = { Text("New entry") },
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
-    editing?.let { EntryEditorSheet(it, onDismiss = { editing = null }) }
-    summary?.let { (k, t, s) -> SummarySheet(k, t, s, onDismiss = { summary = null }) }
 }
 
 private fun LocalDate.coerceAtMost(max: LocalDate) = if (isAfter(max)) max else this
 
-private fun Entry.toDraft() = EntryDraft(id, day, text, starred, attachments, createdAt)
 
 // ---------------------------------------------------------------- day
 

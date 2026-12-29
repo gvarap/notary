@@ -323,6 +323,7 @@ fun SaveChip(state: SaveState, onClick: () -> Unit) {
     }
 }
 
+/** Asks for a short name, full screen, with the field at the top so nothing moves when the keyboard opens. */
 @Composable
 fun TextInputDialog(
     title: String,
@@ -333,18 +334,12 @@ fun TextInputDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var value by remember { mutableStateOf(initial) }
+    var value by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(initial, androidx.compose.ui.text.TextRange(initial.length))) }
     val focus = remember { FocusRequester() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = singleLine, modifier = Modifier.fillMaxWidth().focusRequester(focus))
-            LaunchedEffect(Unit) { focus.requestFocus() }
-        },
-        confirmButton = { TextButton(onClick = { if (value.isNotBlank()) onConfirm(value.trim()) }, enabled = value.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    FormScreen(title, confirm, value.text.isNotBlank(), onDismiss, onConfirm = { if (value.text.isNotBlank()) onConfirm(value.text.trim()) }) {
+        OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = singleLine, modifier = Modifier.fillMaxWidth().focusRequester(focus))
+    }
+    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
 }
 
 @Composable

@@ -7,6 +7,7 @@ import app.vara.backup.AndroidBackup
 import app.vara.core.backup.BackupManager
 import app.vara.core.store.VaraStore
 import app.vara.data.AndroidSqlDriver
+import app.vara.data.DraftStore
 import app.vara.data.FileStore
 import app.vara.data.SecretStore
 import app.vara.data.SettingsRepo
@@ -31,6 +32,7 @@ class Graph(context: Context) {
     val files = FileStore(context)
     val settings = SettingsRepo(context)
     val secrets = SecretStore(context)
+    val drafts = DraftStore(context)
     val extractor = TextExtractor(context)
     val player = VoicePlayer()
     val reminders = ReminderScheduler(context, store)

@@ -9,6 +9,24 @@ import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.input.TextFieldValue
+import app.vara.ui.common.EditorLayout
+import app.vara.ui.common.EditorTopBar
+import app.vara.ui.common.FullScreenDialog
+import app.vara.ui.diary.FocusOnOpen
+import app.vara.ui.diary.WritingField
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -98,36 +116,42 @@ class ShareActivity : FragmentActivity() {
         }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Notary").setAllowedAuthenticators(auth).build())
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun ShareSheet(quick: Boolean, sharedText: String, subject: String, uris: List<Uri>, lastTopic: Long, onDone: () -> Unit) {
         val g = graph
-        var note by remember { mutableStateOf(if (quick) "" else sharedText) }
-        var showAll by remember { mutableStateOf(false) }
+        var note by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(if (quick) "" else sharedText)) }
+        var choosing by remember { mutableStateOf(false) }
         var saving by remember { mutableStateOf(false) }
+        var targetId by rememberSaveable { mutableStateOf<Long?>(null) }
+        var targetChosen by rememberSaveable { mutableStateOf(false) }
+        val focus = remember { FocusRequester() }
         val topics by produceState<List<NoteLocation>>(emptyList()) { value = withContext(Dispatchers.IO) { g.store.topicsByActivity() } }
-        val ordered = remember(topics, lastTopic) { topics.sortedByDescending { it.topic.id == lastTopic } }
-        val shown = if (showAll) ordered else ordered.take(5)
+        if (!targetChosen && topics.isNotEmpty()) {
+            targetId = topics.firstOrNull { it.topic.id == lastTopic }?.topic?.id
+            targetChosen = true
+        }
+        val target = topics.firstOrNull { it.topic.id == targetId }
 
-        fun save(target: NoteLocation?) {
+        fun save() {
             if (saving) return
-            if (note.isBlank() && uris.isEmpty()) { Toast.makeText(this, "Write something first", Toast.LENGTH_SHORT).show(); return }
+            if (note.text.isBlank() && uris.isEmpty()) { Toast.makeText(this, "Write something first", Toast.LENGTH_SHORT).show(); return }
             saving = true
+            val t = target
             lifecycleScope.launch {
                 val where = withContext(Dispatchers.IO) {
                     // Copy shared files now: the permission to read them ends when this screen closes.
-                    val atts = uris.mapNotNull { g.files.import(it) }.toMutableList()
+                    val atts = uris.mapNotNull { g.files.import(it) }
                     val text = buildString {
-                        if (subject.isNotEmpty() && !note.contains(subject)) append(subject).append('\n')
-                        append(note.trim())
+                        if (subject.isNotEmpty() && !note.text.contains(subject)) append(subject).append('\n')
+                        append(note.text.trim())
                     }.trim()
-                    if (target == null) {
+                    if (t == null) {
                         g.store.addEntry(LocalDate.now(), text, attachments = atts)
                         "Diary, today"
                     } else {
-                        g.store.addNote(target.topic.id, text, atts)
-                        g.settings.setLastShareTopic(target.topic.id)
-                        "${target.channel.name} › ${target.topic.name}"
+                        g.store.addNote(t.topic.id, text, atts)
+                        g.settings.setLastShareTopic(t.topic.id)
+                        "${t.channel.name} › ${t.topic.name}"
                     }
                 }
                 Toast.makeText(this@ShareActivity, "Saved to $where", Toast.LENGTH_SHORT).show()
@@ -135,40 +159,57 @@ class ShareActivity : FragmentActivity() {
             }
         }
 
-        ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            LazyColumn(Modifier.padding(horizontal = 20.dp).imePadding().navigationBarsPadding()) {
-                item {
-                    Text(if (quick) "Quick note" else "Save to Notary", style = MaterialTheme.typography.headlineSmall)
-                    if (uris.isNotEmpty()) {
-                        Text("${uris.size} ${if (uris.size == 1) "file" else "files"} attached", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    OutlinedTextField(
-                        note, { note = it },
-                        placeholder = { Text(if (quick) "Write it down before you forget" else "Add a few words (optional)") },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = if (quick) 110.dp else 70.dp).padding(vertical = 10.dp),
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            EditorLayout(
+                topBar = {
+                    EditorTopBar(
+                        title = if (quick) "Quick note" else "Save to Notary",
+                        subtitle = if (uris.isNotEmpty()) "${uris.size} ${if (uris.size == 1) "file" else "files"} attached" else null,
+                        onClose = onDone, confirmEnabled = !saving, onConfirm = ::save,
                     )
-                    Text("Save to", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
-                item {
-                    Row(Modifier.fillMaxWidth().clickable { save(null) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(10.dp)) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuBook, null, Modifier.padding(6.dp).size(22.dp))
+                },
+                details = {
+                    AssistChip(
+                        onClick = { choosing = true },
+                        label = { Text("Save to: " + (target?.let { "${it.channel.name} › ${it.topic.name}" } ?: "Diary, today"), maxLines = 1) },
+                        leadingIcon = {
+                            if (target != null) TopicPic(target.topic.picture, target.topic.name, 20.dp)
+                            else Icon(Icons.AutoMirrored.Rounded.MenuBook, null, Modifier.size(18.dp))
+                        },
+                        trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp)) },
+                    )
+                },
+            ) {
+                WritingField(note, { note = it }, if (quick) "Write it down before you forget" else "Add a few words (optional)", focus, minHeight = 160)
+            }
+        }
+        FocusOnOpen(focus)
+        if (choosing) {
+            FullScreenDialog(onDismissRequest = { choosing = false }) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { choosing = false }) { Icon(Icons.Rounded.Close, "Close") }
+                        Text("Save to", style = MaterialTheme.typography.titleMedium)
+                    }
+                    LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                        item {
+                            Row(Modifier.fillMaxWidth().clickable { targetId = null; choosing = false }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(10.dp)) {
+                                    Icon(Icons.AutoMirrored.Rounded.MenuBook, null, Modifier.padding(6.dp).size(22.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Text("Diary", fontWeight = FontWeight.Medium); Text(", today")
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Text("Diary", fontWeight = FontWeight.Medium); Text(", today")
+                        items(topics, key = { it.topic.id }) { l ->
+                            Row(Modifier.fillMaxWidth().clickable { targetId = l.topic.id; choosing = false }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TopicPic(l.topic.picture, l.topic.name, 34.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Text(l.channel.name, fontWeight = FontWeight.Medium); Text(" › ${l.topic.name}")
+                            }
+                        }
+                        if (topics.isEmpty()) item { Text("Make channels in Notary to save notes into topics.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                }
-                items(shown, key = { it.topic.id }) { l ->
-                    Row(Modifier.fillMaxWidth().clickable { save(l) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TopicPic(l.topic.picture, l.topic.name, 34.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text(l.channel.name, fontWeight = FontWeight.Medium); Text(" › ${l.topic.name}")
-                    }
-                }
-                item {
-                    if (ordered.size > 5) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show fewer" else "Choose another topic") }
-                    if (topics.isEmpty()) Text("Make channels in Notary to save notes into topics.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.size(16.dp))
                 }
             }
         }
