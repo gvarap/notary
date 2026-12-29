@@ -28,11 +28,23 @@ class Walkthrough {
     private val graph get() = (ctx.applicationContext as VaraApp).graph
     private val store get() = graph.store
 
-    private fun find(sel: BySelector, ms: Long = 6_000): UiObject2 =
-        d.wait(Until.findObject(sel), ms) ?: error("Not on screen: $sel")
+    /** Finds something on screen, scrolling down a little if it is below the fold, as a person would. */
+    private fun find(sel: BySelector, ms: Long = 6_000): UiObject2 {
+        d.wait(Until.findObject(sel), ms)?.let { return it }
+        repeat(2) {
+            d.swipe(d.displayWidth / 2, d.displayHeight * 2 / 3, d.displayWidth / 2, d.displayHeight / 3, 20); settle()
+            d.wait(Until.findObject(sel), 1_500)?.let { return it }
+        }
+        error("Not on screen: $sel")
+    }
     private fun tap(text: String) = find(By.text(text)).click().also { settle() }
     private fun tapDesc(desc: String) = find(By.desc(desc)).click().also { settle() }
-    private fun seen(text: String, ms: Long = 6_000) = d.wait(Until.hasObject(By.textContains(text)), ms) == true
+    private fun seen(text: String, ms: Long = 6_000): Boolean {
+        if (d.wait(Until.hasObject(By.textContains(text)), ms) == true) return true
+        if (Qa.imeShown()) return false
+        d.swipe(d.displayWidth / 2, d.displayHeight * 2 / 3, d.displayWidth / 2, d.displayHeight / 3, 20); settle()
+        return d.wait(Until.hasObject(By.textContains(text)), 1_500) == true
+    }
     private fun expect(text: String, ms: Long = 6_000) = check(seen(text, ms)) { "Expected to see: $text" }
     private fun settle() { d.waitForIdle(1_500); Thread.sleep(400) }
     private fun field(): UiObject2 = find(By.clazz("android.widget.EditText"))
@@ -186,7 +198,8 @@ class Walkthrough {
     private fun pinGroupRename() {
         tap("Notes")
         d.wait(Until.findObject(By.text("Health")), 6_000); settle()
-        runCatching { find(By.text("Health")).longClick() }.onFailure { settle(); find(By.text("Health")).longClick() }; settle()
+        for (attempt in 0 until 3) { if (runCatching { find(By.text("Health")).longClick() }.isSuccess) break; settle() }
+        settle()
         expect("Pin to the top"); Qa.shot("20-channel-menu")
         tap("Pin to the top")
         expect("Pinned")
