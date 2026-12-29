@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_entry" android:enabled="true" android:icon="@drawable/ic_shortcut_entry"
+        android:shortcutShortLabel="@string/shortcut_entry_short" android:shortcutLongLabel="@string/shortcut_entry_long">
+        <intent android:action="app.vara.NEW_ENTRY" android:targetPackage="${applicationId}" android:targetClass="app.vara.ui.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="quick_note" android:enabled="true" android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/shortcut_note_short" android:shortcutLongLabel="@string/shortcut_note_long">
+        <intent android:action="app.vara.QUICK_NOTE" android:targetPackage="${applicationId}" android:targetClass="app.vara.share.ShareActivity" />
+    </shortcut>
+</shortcuts>
