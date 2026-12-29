@@ -2,9 +2,11 @@
 
 A fast, private diary and notes app for Android.
 
+**Version:** 1.0.1. **Runs on:** Android 11 and later; built for Android 16 (minSdk 30, targetSdk 36).
+
 - **Diary:** entries by day, with photos, files, links, voice notes and checklists. Day, week, month and quarter views, weekly, monthly and quarterly summaries, starred important entries, and "On this day" (1 week, 1 month and 1 year ago).
 - **Notes:** Telegram-style channels with topics, many notes per topic, channels grouped into groups, unlimited pinned channels you can reorder, and a picture for every channel and topic.
-- **Everywhere:** edit, pin and delete with undo, #tags across everything, reminders on notes, search that also reads text inside photos and PDFs, a compact mode that fits more text, app lock, sharing from other apps, a home screen widget and shortcuts.
+- **Everywhere:** edit, pin and delete with undo, #tags across everything, checklists, reminders on notes, speech to text while writing, search that also reads text inside photos and the first 15 pages of PDFs (Latin-script text, on the phone), a compact mode that fits more text, app lock (fingerprint, face or the phone's PIN), sharing from other apps, a home screen widget and shortcuts.
 
 ## Your data is safe
 
@@ -14,6 +16,11 @@ A fast, private diary and notes app for Android.
 - Restoring checks every checksum and the database's integrity before touching current data, and saves the current data first.
 - A warning appears if nothing has been backed up for 3 days.
 - The app has **no internet permission**.
+
+## What's changed
+
+- **1.0.1:** the app is renamed from Vara to Notary. It installs over 1.0.0 and keeps all data. New backup files are named `Notary backup ….notary`.
+- **1.0.0:** first version.
 
 ## Name
 
@@ -29,7 +36,13 @@ Requirements: JDK 21 and the Android SDK (platform `android-37.2`).
 ./gradlew assembleRelease # needs signing, see below
 ```
 
+The APK includes code for arm64-v8a and armeabi-v7a phones and x86_64 emulators.
+
 `core/` is plain Kotlin (database schema and migrations, the data store, search, date ranges, backups) and is tested on the JVM. `app/` is the Android app (Jetpack Compose, Material 3).
+
+## GitHub Actions
+
+Every push runs all tests and builds a debug APK, which you can download from the run's page under Artifacts. The debug build has its own app ID (`app.vara.debug`), so it installs as a separate app next to the real one and can't update it. A signed release APK is built only when the signing secrets below are set.
 
 ## Releases and updates
 
