@@ -14,7 +14,7 @@ import re,sys
 x=sys.stdin.read()
 for m in re.finditer(r'<node [^>]*>', x):
     n=m.group(0)
-    if 'text=\"$1\"' in n:
+    if 'text=\"$1\"' in n or 'content-desc=\"$1\"' in n:
         b=list(map(int,re.findall(r'\d+',re.search(r'bounds=\"([^\"]+)\"',n).group(1))))
         print((b[0]+b[2])//2,(b[1]+b[3])//2); break")
   [ -n "$xy" ] && adb shell input tap $xy
@@ -61,7 +61,7 @@ adb shell dumpsys package $PKG | grep -E "versionName|versionCode" >> "$OUT/upgr
 
 
 # 1b. The app is closed by Android in the middle of writing
-tap_text "Write an entry"; sleep 3
+tap_text "New entry"; sleep 3
 adb shell input text "Unsaved%sdraft%skept%safter%sthe%sapp%swas%sclosed"; sleep 2
 shot draft-1-typing
 adb shell am force-stop $PKG
