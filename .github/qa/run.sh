@@ -19,6 +19,9 @@ for m in re.finditer(r'<node [^>]*>', x):
         print((b[0]+b[2])//2,(b[1]+b[3])//2); break")
   [ -n "$xy" ] && adb shell input tap $xy
 }
+wait_for() { # waits up to 25 seconds for text on screen
+  for i in $(seq 1 10); do dump | grep -q "$1" && return 0; sleep 2; done; return 1
+}
 grant() {
   adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
   adb shell pm grant $PKG android.permission.RECORD_AUDIO || true
@@ -48,7 +51,7 @@ timeout 300 adb install -r old-1.0.1.apk; grant
 adb shell am start -n $PKG/app.vara.ui.MainActivity; sleep 6; shot upgrade-1-open-1.0.1
 dump > "$OUT/ui-1.0.1-diary.xml"
 tap_text "Write an entry"; sleep 1; shot upgrade-1b-after-tap-1s; sleep 2
-adb shell input text "Update%scheck%swritten%sin%sversion%s1.0.1"; sleep 2
+adb shell input text "Update%scheck%swritten%sin%sthe%sold%sversion"; sleep 2
 shot upgrade-2-typing-in-1.0.1
 tap_text Save; sleep 3
 adb shell input keyevent 4; sleep 1
@@ -56,7 +59,7 @@ shot upgrade-3-saved-in-1.0.1
 adb shell am force-stop $PKG
 timeout 300 adb install -r app-debug.apk 2>&1 | tee "$OUT/upgrade-install.txt"
 adb shell am start -n $PKG/app.vara.ui.MainActivity; sleep 6; shot upgrade-4-after-update
-if dump | grep -q "Update check written in version 1.0.1"; then echo "kept" > "$OUT/upgrade-result.txt"; else echo "MISSING" > "$OUT/upgrade-result.txt"; fi
+if wait_for "Update check written in the old version"; then echo "kept" > "$OUT/upgrade-result.txt"; else echo "MISSING" > "$OUT/upgrade-result.txt"; fi
 adb shell dumpsys package $PKG | grep -E "versionName|versionCode" >> "$OUT/upgrade-result.txt"
 
 
@@ -66,7 +69,7 @@ adb shell input text "Unsaved%sdraft%skept%safter%sthe%sapp%swas%sclosed"; sleep
 shot draft-1-typing
 adb shell am force-stop $PKG
 adb shell am start -n $PKG/app.vara.ui.MainActivity; sleep 6; shot draft-2-after-reopen
-if dump | grep -q "Unsaved draft kept after the app was closed"; then echo "draft kept" >> "$OUT/upgrade-result.txt"; else echo "draft MISSING" >> "$OUT/upgrade-result.txt"; fi
+if wait_for "Unsaved draft kept after the app was closed"; then echo "draft kept" >> "$OUT/upgrade-result.txt"; else echo "draft MISSING" >> "$OUT/upgrade-result.txt"; fi
 
 adb logcat -d -v time | grep -E "app\.vara|AndroidRuntime|ActivityTaskManager|InputDispatcher|DEBUG" | tail -3000 > "$OUT/upgrade-logcat.txt" || true
 dump > "$OUT/last-ui.xml" || true

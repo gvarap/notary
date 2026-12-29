@@ -147,33 +147,48 @@ fun EditorLayout(
     toolbar: (@Composable RowScope.() -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        topBar()
-        if (details != null) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                content = details,
-            )
-        }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            body()
-            if (attachments != null) attachments()
-            Spacer(Modifier.size(8.dp))
-        }
-        if (toolbar != null) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                content = toolbar,
-            )
-        } else {
-            Spacer(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)))
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Space left above the keyboard. In landscape with the keyboard open it is small, so the
+        // details scroll with the text and the toolbar steps aside, leaving room to see the writing.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val keyboard = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+        val free = maxHeight - keyboard
+        val short = free < 360.dp
+        val showToolbar = toolbar != null && (free >= 260.dp || keyboard < 1.dp)
+        Column(Modifier.fillMaxSize()) {
+            topBar()
+            val detailsRow: @Composable () -> Unit = {
+                if (details != null) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        content = details,
+                    )
+                }
+            }
+            if (!short) detailsRow()
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                if (short) detailsRow()
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    body()
+                    if (attachments != null) attachments()
+                    Spacer(Modifier.size(8.dp))
+                }
+            }
+            if (showToolbar) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = toolbar!!,
+                )
+            } else {
+                Spacer(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)))
+            }
         }
     }
 }
