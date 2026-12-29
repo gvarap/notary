@@ -2,7 +2,7 @@
 
 A fast, private diary and notes app for Android.
 
-**Version:** 1.0.3. **Runs on:** Android 11 and later; built for Android 16 (minSdk 30, targetSdk 36).
+**Version:** 1.0.4. **Runs on:** Android 11 and later; built for Android 16 (minSdk 30, targetSdk 36).
 
 - **Diary:** entries by day, with photos, files, links, voice notes and checklists. Day, week, month and quarter views, weekly, monthly and quarterly summaries, starred important entries, and "On this day" (1 week, 1 month and 1 year ago).
 - **Notes:** Telegram-style channels with topics, many notes per topic, channels grouped into groups, unlimited pinned channels you can reorder, and a picture for every channel and topic.
@@ -19,6 +19,7 @@ A fast, private diary and notes app for Android.
 
 ## What's changed
 
+- **1.0.4:** new **Export as a web page** in Backup and settings. It saves one .html file that opens in Chrome on a phone or computer, with your diary, weekly, monthly and quarterly summaries, channels, topics and notes, and your photos inside the page. Voice notes, PDFs and other files are listed by name with any text found in them; the files themselves stay in the .notary backup. The page has no password and is for reading only: to bring data back into Notary, use a .notary backup.
 - **1.0.3:** fixes found by running the app on an Android 16 emulator. The note box in a topic no longer sits under the navigation bar or behind the keyboard. The keyboard now opens by itself in every editor and form. With the largest text size on a small phone, labels like Week, Month and Quarter, screen titles, "Today" and the picture buttons no longer get squeezed or cut off. Editors no longer show black strips at the top and bottom. If saving ever fails, your writing is kept and the editor opens again instead of losing it, and a failed save from Share no longer closes the app. The New entry button is named for screen readers.
 - **1.0.2:** every place you type now opens full screen in one step and stays still when the keyboard opens. Save always keeps its full width, attachments wrap onto new lines, and unsaved writing is kept and comes back if the app closes or the phone turns.
 - **1.0.1:** the app is renamed from Vara to Notary. It installs over 1.0.0 and keeps all data. New backup files are named `Notary backup ….notary`.

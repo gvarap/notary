@@ -6,6 +6,8 @@ import androidx.documentfile.provider.DocumentFile
 import app.vara.core.backup.BackupManager
 import app.vara.core.backup.BackupManifest
 import app.vara.core.backup.BackupNames
+import app.vara.core.backup.HtmlExport
+import app.vara.core.store.VaraStore
 import app.vara.core.backup.RestoreResult
 import app.vara.data.SecretStore
 import app.vara.data.SettingsRepo
@@ -57,6 +59,17 @@ class AndroidBackup(
             } finally {
                 pw?.fill(' ')
             }
+        }
+    }
+
+    /**
+     * Saves the diary and notes as one web page where the user chose, for reading in a browser.
+     * It has no password and can't be restored from; the .notary backup is for that.
+     */
+    suspend fun exportPage(uri: Uri, store: VaraStore, filesDir: File, appVersion: String): HtmlExport.Result = lock.withLock {
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { HtmlExport(store, filesDir, appVersion).write(it) }
+                ?: throw IOException("Could not open the file")
         }
     }
 

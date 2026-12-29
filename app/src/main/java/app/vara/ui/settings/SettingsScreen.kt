@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
@@ -142,6 +143,13 @@ fun SettingsScreen() {
             }
         }
         pendingExportPw = null
+    }
+    var pageAsk by remember { mutableStateOf(false) }
+    val pagePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
+        if (uri != null) run("Making the page…") {
+            val r = g.backup.exportPage(uri, g.store, g.files.root, BuildConfig.VERSION_NAME)
+            app.message("Saved ${r.entries} entries, ${r.notes} notes and ${r.photos} photos. Open the file in Chrome to read it.")
+        }
     }
     fun inspectAndConfirm(uri: Uri, pw: String?) {
         run("Reading the backup…") {
@@ -282,6 +290,7 @@ fun SettingsScreen() {
             item { SectionLabel("Your data") }
             item {
                 ActionRow(Icons.Rounded.Download, "Export everything", "Diary, notes and all original files in one backup file you can keep anywhere", "Export") { exportAsk = true }
+                ActionRow(Icons.Rounded.Language, "Export as a web page", "Read your diary and notes in any browser, photos included", "Export") { pageAsk = true }
                 ActionRow(Icons.Rounded.Restore, "Restore from backup", "Bring everything back, for example on a new phone", "Restore") {
                     restorePicker.launch(arrayOf("*/*"))
                 }
@@ -308,6 +317,20 @@ fun SettingsScreen() {
                 }) { Text("Use a password") }
             },
             dismissButton = { TextButton(onClick = { exportAsk = false; pendingExportPw = null; exportPicker.launch(exportName()) }) { Text("No password") } },
+        )
+    }
+    if (pageAsk) {
+        AlertDialog(
+            onDismissRequest = { pageAsk = false },
+            title = { Text("Export as a web page?") },
+            text = {
+                Text(
+                    "Notary saves one .html file that opens in Chrome on your phone or computer, with your diary, summaries, notes and photos. " +
+                        "It has no password, so anyone who gets the file can read it. It's for reading only: to move your data back into Notary, use Export everything.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { pageAsk = false; pagePicker.launch(BackupNames.pageName(LocalDate.now())) }) { Text("Export") } },
+            dismissButton = { TextButton(onClick = { pageAsk = false }) { Text("Cancel") } },
         )
     }
     confirmRestore?.let { (uri, mp) ->

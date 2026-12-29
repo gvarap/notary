@@ -163,6 +163,13 @@ class VaraStore(
         ) { it.string(0) to it.string(1) }.toMap()
     }
 
+    /** Every summary, oldest period first, as (period key, text). */
+    fun allSummaries(): List<Pair<String, String>> =
+        db.query("SELECT period_key, text FROM summaries ORDER BY period_key") { it.string(0) to it.string(1) }
+
+    /** Every diary entry that isn't deleted, oldest first. */
+    fun allEntries(): List<Entry> = entriesInRange(DayRange(LocalDate.of(1, 1, 1), LocalDate.of(9999, 12, 31)))
+
     /** Saves a summary; blank text removes it. */
     fun setSummary(key: String, text: String) = write {
         require(Periods.rangeOfKey(key) != null) { "Bad summary key $key" }

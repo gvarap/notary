@@ -20,6 +20,9 @@ object BackupNames {
 
     fun exportName(day: LocalDate): String = "Notary export $day.$EXTENSION"
 
+    /** The readable web page export, which opens in any browser. */
+    fun pageName(day: LocalDate): String = "Notary $day.html"
+
     /** True for a file that an automatic backup made, under the old name or the new one. */
     fun isAutoBackup(name: String): Boolean =
         prefixes.any { name.startsWith(it) } && extensions.any { name.endsWith(it) }

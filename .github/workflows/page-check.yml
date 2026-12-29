@@ -1,0 +1,41 @@
+name: Web page export check
+
+on:
+  push:
+    branches: [qa]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Make a sample page with made-up data
+        run: PAGE_SAMPLE_OUT=$PWD/sample.html ./gradlew :core:test --tests '*HtmlExportTest*'
+      - name: Open it in Chrome at phone and computer sizes
+        run: |
+          mkdir -p out && cp sample.html out/
+          for size in 412,915 1280,1400; do
+            google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=$size --screenshot=out/page-${size/,/x}.png "file://$PWD/sample.html"
+          done
+          google-chrome --headless=new --no-sandbox --force-dark-mode --blink-settings=preferredColorScheme=0 --window-size=412,915 --screenshot=out/page-dark.png "file://$PWD/sample.html"
+          google-chrome --headless=new --no-sandbox --dump-dom "file://$PWD/sample.html" > out/dom.html
+          ls -la out
+      - name: Save results to the qa-results branch
+        if: always()
+        run: |
+          cd out
+          git init -q -b qa-results
+          git config user.name gvarap
+          git config user.email 233544113+gvarap@users.noreply.github.com
+          git add -A && git commit -q -m "Web page export check for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" qa-results
