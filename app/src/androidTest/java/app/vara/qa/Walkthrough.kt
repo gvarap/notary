@@ -35,6 +35,10 @@ class Walkthrough {
             d.swipe(d.displayWidth / 2, d.displayHeight * 2 / 3, d.displayWidth / 2, d.displayHeight / 3, 20); settle()
             d.wait(Until.findObject(sel), 1_500)?.let { return it }
         }
+        repeat(4) {
+            d.swipe(d.displayWidth / 2, d.displayHeight / 3, d.displayWidth / 2, d.displayHeight * 2 / 3, 20); settle()
+            d.wait(Until.findObject(sel), 1_500)?.let { return it }
+        }
         error("Not on screen: $sel")
     }
     private fun tap(text: String) = find(By.text(text)).click().also { settle() }

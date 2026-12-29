@@ -96,6 +96,9 @@ fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Un
     }
 }
 
+/** True while an editor has little height left, as in landscape with the keyboard open. */
+val LocalShortEditor = androidx.compose.runtime.compositionLocalOf { false }
+
 /**
  * The bar at the top of every editor and form: close, the title, an optional menu, and the
  * main button. The button keeps its full width; the title gives way and shortens instead.
@@ -118,7 +121,7 @@ fun EditorTopBar(
         IconButton(onClick = onClose, modifier = Modifier.testTag("editor-close")) { Icon(Icons.Rounded.Close, "Close") }
         Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) {
+            if (subtitle != null && !LocalShortEditor.current) {
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -155,8 +158,9 @@ fun EditorLayout(
         val free = maxHeight - keyboard
         val short = free < 360.dp
         val showToolbar = toolbar != null && (free >= 260.dp || keyboard < 1.dp)
+        val keyboardOpen = keyboard >= 1.dp
         Column(Modifier.fillMaxSize()) {
-            topBar()
+            androidx.compose.runtime.CompositionLocalProvider(LocalShortEditor provides (short && keyboardOpen)) { topBar() }
             val detailsRow: @Composable () -> Unit = {
                 if (details != null) {
                     Row(
@@ -169,7 +173,8 @@ fun EditorLayout(
             }
             if (!short) detailsRow()
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                if (short) detailsRow()
+                // With the keyboard open and little room, the details wait until it closes.
+                if (short && !keyboardOpen) detailsRow()
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     body()
                     if (attachments != null) attachments()
