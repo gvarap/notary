@@ -54,14 +54,19 @@ class DraftStore(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Volatile private var active = false
+    @Volatile private var session = 0L
 
-    /** Call when an editor opens; saves are accepted until [clear]. */
+    /** Call when an editor opens; saves for the returned session are accepted until [clear]. */
     @Synchronized
-    fun open() { active = true }
+    fun open(): Long { session += 1; active = true; return session }
 
+    /** The session of the editor open now. */
+    val current: Long get() = session
+
+    /** Writes the draft, unless its editor has closed or another editor has opened since. */
     @Synchronized
-    fun save(d: Draft) {
-        if (!active) return
+    fun save(d: Draft, forSession: Long = session) {
+        if (!active || forSession != session) return
         val tmp = File(file.path + ".tmp")
         tmp.writeText(json.encodeToString(Draft.serializer(), d.copy(savedAt = System.currentTimeMillis())))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -70,8 +75,13 @@ class DraftStore(context: Context) {
     @Synchronized
     fun load(): Draft? = runCatching { if (file.isFile) json.decodeFromString(Draft.serializer(), file.readText()) else null }.getOrNull()
 
+    /** Removes the draft, unless another editor has opened since [forSession]. */
     @Synchronized
-    fun clear() { active = false; file.delete() }
+    fun clear(forSession: Long = session) {
+        if (forSession != session) return
+        active = false
+        file.delete()
+    }
 
     /** Files that an unsaved draft refers to, so housekeeping doesn't delete them. */
     fun files(): Set<String> = load()?.attachments?.mapNotNull { it.file }?.toSet() ?: emptySet()

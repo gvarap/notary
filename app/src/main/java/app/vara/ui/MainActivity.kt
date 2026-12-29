@@ -1,5 +1,6 @@
 package app.vara.ui
 
+import app.vara.ui.common.FitText
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -231,7 +233,8 @@ private fun Root(state: AppState, s: AppSettings) {
         },
         contentWindowInsets = WindowInsets.systemBars,
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding(), bottom = if (isRoot) pad.calculateBottomPadding() else 0.dp).consumeWindowInsets(pad)) {
+        val applied = PaddingValues(top = pad.calculateTopPadding(), bottom = if (isRoot) pad.calculateBottomPadding() else 0.dp)
+        Box(Modifier.fillMaxSize().padding(applied).consumeWindowInsets(applied)) {
             when (top) {
                 Screen.Diary -> DiaryScreen(header = { TopHeader("Diary", s) })
                 Screen.Notes -> NotesScreen(header = { TopHeader("Notes", s) })
@@ -258,7 +261,7 @@ private fun TopHeader(title: String, s: AppSettings) {
     }
     Column {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            FitText(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             SaveChip(state) { app.go(Screen.Settings) }
             IconButton(onClick = { app.graph.scope.launch { app.graph.settings.setCompact(!s.compact) } }) {
                 Icon(if (s.compact) Icons.Rounded.DensityMedium else Icons.Rounded.DensitySmall, if (s.compact) "Switch to comfortable layout" else "Switch to compact layout, fits more text")

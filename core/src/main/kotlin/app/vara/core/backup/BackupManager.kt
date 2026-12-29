@@ -179,8 +179,14 @@ class BackupManager(
                 if (!staged.exists()) staged.mkdirs()
                 if (filesDir.exists() && !filesDir.renameTo(old)) throw IOException("Could not move current files aside")
                 if (!staged.renameTo(filesDir)) {
-                    // Different file systems: copy instead.
-                    staged.copyRecursively(filesDir, overwrite = true)
+                    // Different file systems: copy instead. If that fails, put the current files back.
+                    try {
+                        staged.copyRecursively(filesDir, overwrite = true)
+                    } catch (e: Exception) {
+                        filesDir.deleteRecursively()
+                        if (old.exists()) old.renameTo(filesDir)
+                        throw e
+                    }
                 }
             }
             try {

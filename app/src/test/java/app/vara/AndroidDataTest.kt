@@ -141,4 +141,22 @@ class AndroidDataTest {
         val upToDate = AppSettings(lastChangeAt = now - 5 * day, lastBackupAt = now - 4 * day, firstRunAt = now - 30 * day)
         assertFalse(upToDate.backupStale(now))
     }
+
+    @Test fun aClosedEditorNeverTouchesTheNextEditorsDraft() {
+        val drafts = app.vara.data.DraftStore(context)
+        drafts.clear()
+        val first = drafts.open()
+        drafts.save(app.vara.data.Draft(app.vara.data.Draft.ENTRY, text = "first"), first)
+        val second = drafts.open()
+        drafts.save(app.vara.data.Draft(app.vara.data.Draft.ENTRY, text = "second"), second)
+        // A late save and a late clear from the first editor must not replace or remove the second draft.
+        drafts.save(app.vara.data.Draft(app.vara.data.Draft.ENTRY, text = "first, late"), first)
+        drafts.clear(first)
+        assertEquals("second", drafts.load()?.text)
+        drafts.clear(second)
+        assertEquals(null, drafts.load())
+        // Once closed, nothing more is written for that session.
+        drafts.save(app.vara.data.Draft(app.vara.data.Draft.ENTRY, text = "after close"), second)
+        assertEquals(null, drafts.load())
+    }
 }

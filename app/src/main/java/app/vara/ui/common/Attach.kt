@@ -1,5 +1,6 @@
 package app.vara.ui.common
 
+import app.vara.ui.diary.FocusOnOpen
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -176,7 +177,7 @@ private fun LinkDialog(onDismiss: () -> Unit, onAdd: (Attachment) -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth().focusRequester(focus))
         OutlinedTextField(title, { title = it }, label = { Text("Title (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
+    FocusOnOpen(focus)
 }
 
 @Composable

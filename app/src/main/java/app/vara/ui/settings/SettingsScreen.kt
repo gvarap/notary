@@ -1,5 +1,7 @@
 package app.vara.ui.settings
 
+import app.vara.ui.common.FitText
+import app.vara.ui.diary.FocusOnOpen
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -206,9 +208,9 @@ fun SettingsScreen() {
             item {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(selected = !s.compact, onClick = { scope.launch { g.settings.setCompact(false) } }, shape = SegmentedButtonDefaults.itemShape(0, 2),
-                        icon = { Icon(Icons.Rounded.DensityMedium, null, Modifier.size(18.dp)) }) { Text("Comfortable") }
+                        icon = { Icon(Icons.Rounded.DensityMedium, null, Modifier.size(18.dp)) }) { FitText("Comfortable") }
                     SegmentedButton(selected = s.compact, onClick = { scope.launch { g.settings.setCompact(true) } }, shape = SegmentedButtonDefaults.itemShape(1, 2),
-                        icon = { Icon(Icons.Rounded.DensitySmall, null, Modifier.size(18.dp)) }) { Text("Compact") }
+                        icon = { Icon(Icons.Rounded.DensitySmall, null, Modifier.size(18.dp)) }) { FitText("Compact") }
                 }
                 Text("Compact uses smaller text and almost no borders or spacing, so more fits on one screen.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
@@ -349,7 +351,7 @@ private fun PasswordDialog(confirm: Boolean, onDismiss: () -> Unit, onDone: (Str
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { focus.requestFocus() } }
+    FocusOnOpen(focus)
 }
 
 @Composable

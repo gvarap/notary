@@ -1,5 +1,6 @@
 package app.vara.ui.diary
 
+import app.vara.ui.common.FitText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,7 +102,7 @@ fun DiaryScreen(header: @Composable () -> Unit) {
                             onClick = { app.diaryMode = m },
                             shape = SegmentedButtonDefaults.itemShape(i, DiaryMode.entries.size),
                             icon = {},
-                        ) { Text(m.label, maxLines = 1) }
+                        ) { FitText(m.label) }
                     }
                 }
             }
@@ -132,10 +133,11 @@ private fun dayView(scope: androidx.compose.foundation.lazy.LazyListScope, day: 
     scope.item(key = "dayhead") {
         val today = LocalDate.now()
         Row(Modifier.padding(horizontal = 2.dp, vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
-            Text(Fmt.longDay(day), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
+            Text(Fmt.longDay(day), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
             if (day == today) {
                 Spacer(Modifier.width(10.dp))
-                Text("Today", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                // Never squeezed into one letter per line next to a long date.
+                Text("Today", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
             }
         }
     }

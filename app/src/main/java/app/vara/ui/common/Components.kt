@@ -1,5 +1,6 @@
 package app.vara.ui.common
 
+import app.vara.ui.diary.FocusOnOpen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -339,7 +340,7 @@ fun TextInputDialog(
     FormScreen(title, confirm, value.text.isNotBlank(), onDismiss, onConfirm = { if (value.text.isNotBlank()) onConfirm(value.text.trim()) }) {
         OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = singleLine, modifier = Modifier.fillMaxWidth().focusRequester(focus))
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
+    FocusOnOpen(focus)
 }
 
 @Composable

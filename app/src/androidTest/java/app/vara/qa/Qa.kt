@@ -27,10 +27,19 @@ object Qa {
         log("shot $name")
     }
 
-    fun imeShown(): Boolean {
-        val out = device.executeShellCommand("dumpsys input_method")
-        return out.contains("mInputShown=true") || out.contains("isInputViewShown=true") || out.contains("mIsInputViewShown=true")
+    /** The keyboard's window on screen, if it is showing. */
+    fun imeBounds(): Rect? {
+        val ua = instrumentation.uiAutomation
+        val info = ua.serviceInfo
+        if (info.flags and android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
+            info.flags = info.flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            ua.serviceInfo = info
+        }
+        val w = ua.windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD } ?: return null
+        return Rect().also { w.getBoundsInScreen(it) }.takeIf { it.height() > 0 }
     }
+
+    fun imeShown(): Boolean = imeBounds() != null
 
     fun waitForIme(shown: Boolean = true, ms: Long = 4_000): Boolean {
         val end = System.currentTimeMillis() + ms

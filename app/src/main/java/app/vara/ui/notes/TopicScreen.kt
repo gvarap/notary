@@ -167,7 +167,10 @@ fun TopicScreen(topicId: Long, focusNote: Long?) {
         val t = text.text.trimEnd()
         if (t.isBlank() && pending.isEmpty()) return
         val atts = pending.toList()
-        app.act { addNote(topicId, t, atts) }
+        // If the save fails, put the note back in the box so nothing typed is lost.
+        app.act(onError = { if (text.text.isEmpty() && pending.isEmpty()) { text = TextFieldValue(t, TextRange(t.length)); pending.addAll(atts) } }) {
+            addNote(topicId, t, atts)
+        }
         text = TextFieldValue("")
         pending.clear()
         scope.launch { list.animateScrollToItem(0) }
@@ -330,19 +333,20 @@ fun NoteEditor(initial: Draft, restored: Boolean, onClose: () -> Unit) {
         if (!ok) app.toast("Reminders need notifications. You can allow them in Android settings.")
     }
 
-    AutosaveDraft { initial.copy(text = text.text, pinned = pinned, remindAt = remindAt, attachments = atts.map(DraftAttachment::of)) }
+    fun snapshot() = initial.copy(text = text.text, pinned = pinned, remindAt = remindAt, attachments = atts.map(DraftAttachment::of))
+    AutosaveDraft(::snapshot)
 
     fun close() { if (dirty) askDiscard = true else onClose() }
     fun save() {
         val t = text.text.trimEnd()
         if (t.isBlank() && atts.isEmpty()) { app.toast("Write something or attach a file first"); return }
         val list = atts.toList(); val p = pinned; val r = remindAt
-        app.act { updateNote(noteId, t, list, p, r) }
+        val current = snapshot()
         if (r != null && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(app.context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
         if (r != null && r != initial.remindAt) app.message("Reminder set for " + Fmt.whenFull(app.context, r))
-        onClose()
+        app.saveEditor(current) { updateNote(noteId, t, list, p, r) }
     }
     fun pickDateTime() {
         val now = LocalDateTime.now()

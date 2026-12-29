@@ -1,5 +1,6 @@
 package app.vara.ui.notes
 
+import app.vara.ui.diary.FocusOnOpen
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -362,7 +363,7 @@ private fun NewChannelSheet(groups: List<Group>, onDismiss: () -> Unit) {
         Text("It starts with a General topic. Next you can pick its picture.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
+    FocusOnOpen(focus)
 }
 
 @Composable
@@ -392,5 +393,5 @@ private fun NewGroupSheet(channels: List<ChannelSummary>, onDismiss: () -> Unit)
             }
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
+    FocusOnOpen(focus)
 }

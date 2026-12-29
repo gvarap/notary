@@ -76,7 +76,8 @@ fun PictureSheet(isChannel: Boolean, name: String, initial: Picture, onChange: (
                 Spacer(Modifier.width(14.dp))
                 Text(name, style = MaterialTheme.typography.titleMedium)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Wraps onto two lines with large text, so neither button is squeezed.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                     Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Choose a photo")
                 }

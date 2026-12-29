@@ -50,6 +50,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.unit.isSpecified
 
 /**
  * Shows [content] as a full screen above everything, in one step and without animation.
@@ -71,6 +73,10 @@ fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Un
                 it.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
                 WindowCompat.setDecorFitsSystemWindows(it, false)
                 it.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                // No dark shade behind the editor, so the bars at the top and bottom of the screen
+                // show the app's own colour instead of black strips.
+                it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                it.setDimAmount(0f)
             }
         }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
@@ -192,4 +198,19 @@ fun WrappingChips(content: @Composable () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
+}
+
+/**
+ * One line of text that shrinks to fit instead of wrapping or cutting off, for labels in
+ * tight places such as segmented buttons and screen titles with large text sizes.
+ */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle = androidx.compose.material3.LocalTextStyle.current, modifier: Modifier = Modifier) {
+    val color = androidx.compose.material3.LocalContentColor.current
+    androidx.compose.foundation.text.BasicText(
+        text, modifier,
+        style = style.merge(androidx.compose.ui.text.TextStyle(color = if (style.color.isSpecified) style.color else color)),
+        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp), maxFontSize = style.fontSize.takeIf { it.isSpecified } ?: androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp)),
+    )
 }

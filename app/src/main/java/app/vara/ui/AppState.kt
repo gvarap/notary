@@ -58,15 +58,46 @@ class AppState(val graph: Graph, val context: Context, private val uiScope: Coro
     var editorRestored by mutableStateOf(false)
         private set
 
+    /** Which draft session the open editor writes to. */
+    var editorSession = 0L
+        private set
+
     fun openEditor(d: Draft, restored: Boolean = false) {
-        graph.drafts.open()
+        editorSession = graph.drafts.open()
         editorRestored = restored
         editor = d
     }
 
+    /** Closes the editor without saving, and drops its draft. */
     fun closeEditor() {
         editor = null
-        graph.scope.launch { graph.drafts.clear() }
+        val s = editorSession
+        graph.scope.launch { graph.drafts.clear(s) }
+    }
+
+    /**
+     * Closes the editor and saves [current]. The draft on disk is removed only after the save
+     * is done, so nothing is lost if the app stops halfway; if the save fails, the editor opens
+     * again with the writing in it.
+     */
+    fun saveEditor(current: Draft, block: VaraStore.() -> Unit) {
+        editor = null
+        val s = editorSession
+        graph.scope.launch {
+            graph.drafts.save(current, s)
+            try {
+                graph.store.block()
+                graph.drafts.clear(s)
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    toast("Couldn't save: ${e.message}. Your writing is still here.")
+                    if (editor == null && graph.drafts.current == s) {
+                        editorRestored = true
+                        editor = current
+                    }
+                }
+            }
+        }
     }
 
     fun newEntry(day: LocalDate) = openEditor(Draft(kind = Draft.ENTRY, day = day.toString()))
@@ -124,13 +155,19 @@ class AppState(val graph: Graph, val context: Context, private val uiScope: Coro
         }
     }
 
-    /** Runs a write off the main thread. Errors show as a message instead of crashing. */
-    fun act(block: VaraStore.() -> Unit) {
+    /**
+     * Runs a write off the main thread. Errors show as a message instead of crashing, and
+     * [onError] runs on the main thread so a screen can put back what the user typed.
+     */
+    fun act(onError: (() -> Unit)? = null, block: VaraStore.() -> Unit) {
         graph.scope.launch {
             try {
                 graph.store.block()
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) { toast("Couldn't save: ${e.message}") }
+                withContext(Dispatchers.Main) {
+                    toast("Couldn't save: ${e.message}")
+                    onError?.invoke()
+                }
             }
         }
     }
@@ -140,7 +177,7 @@ class AppState(val graph: Graph, val context: Context, private val uiScope: Coro
         uiScope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val r = snackbar.showSnackbar(message, actionLabel = "Undo", withDismissAction = true, duration = SnackbarDuration.Long)
-            if (r == SnackbarResult.ActionPerformed) act(undo)
+            if (r == SnackbarResult.ActionPerformed) act(block = undo)
         }
     }
 

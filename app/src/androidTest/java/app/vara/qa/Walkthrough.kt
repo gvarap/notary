@@ -41,17 +41,51 @@ import java.time.LocalDate
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class Walkthrough {
-    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
-    /** On a failed step, keep a picture of the screen and the reason. */
-    @get:Rule(order = 0) val onFail = object : TestWatcher() {
-        override fun failed(e: Throwable, d: Description) {
-            Qa.log("FAILED ${d.methodName}: ${e.toString().take(600)}")
-            runCatching { Qa.shot("FAIL-${d.methodName}") }
-        }
-    }
 
     private val store get() = rule.activity.graph.store
+
+
+    /**
+     * One test for the whole walk, so the app stays open between steps the way a person uses it.
+     * A failed step is recorded with a screenshot and the walk goes on.
+     */
+    @Test fun walkThroughTheApp() {
+        val failed = mutableListOf<String>()
+        val steps = listOf<Pair<String, () -> Unit>>(
+            "t01_firstLaunch" to ::t01_firstLaunch,
+            "t02_newEntryOpensStill" to ::t02_newEntryOpensStill,
+            "t03_editEntryAndChecklist" to ::t03_editEntryAndChecklist,
+            "t04_weekMonthQuarterAndSummary" to ::t04_weekMonthQuarterAndSummary,
+            "t05_channelTopicAndNotes" to ::t05_channelTopicAndNotes,
+            "t06_pinGroupAndRename" to ::t06_pinGroupAndRename,
+            "t07_search" to ::t07_search,
+            "t08_deleteAndUndo" to ::t08_deleteAndUndo,
+            "t09_unsavedWritingSurvivesRestart" to ::t09_unsavedWritingSurvivesRestart,
+            "t10_rotationKeepsWriting" to ::t10_rotationKeepsWriting,
+            "t11_shareAndQuickNote" to ::t11_shareAndQuickNote,
+            "t12_settingsAndTrash" to ::t12_settingsAndTrash,
+            "t13_longListsStayFast" to ::t13_longListsStayFast,
+        )
+        for ((name, step) in steps) {
+            Qa.log("step $name")
+            try {
+                step()
+            } catch (e: Throwable) {
+                failed += name
+                Qa.log("FAILED $name: ${e.toString().take(600)}")
+                runCatching { Qa.shot("FAIL-$name") }
+                // Get back to the main screen for the next step.
+                repeat(4) { if (Qa.imeShown() || !onMainScreen()) Qa.device.pressBack() }
+                runCatching { rule.activityRule.scenario.onActivity { } }
+            }
+        }
+        Qa.log("failed steps: $failed")
+        assertTrue("Failed steps: $failed", failed.isEmpty())
+    }
+
+    private fun onMainScreen() = Qa.device.hasObject(By.text("Diary")) && Qa.device.hasObject(By.text("Search"))
 
     private fun waitText(text: String, ms: Long = 5_000) =
         rule.waitUntil(ms) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -70,7 +104,7 @@ class Walkthrough {
         Qa.waitForIme(false, 2_000)
     }
 
-    @Test fun t01_firstLaunch() {
+    private fun t01_firstLaunch() {
         if (androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("compact") == "true") {
             kotlinx.coroutines.runBlocking { rule.activity.graph.settings.setCompact(true) }
         }
@@ -79,7 +113,7 @@ class Walkthrough {
         waitText("Diary")
     }
 
-    @Test fun t02_newEntryOpensStill() {
+    private fun t02_newEntryOpensStill() {
         clickText("New entry")
         rule.waitForIdle()
         val problem = Qa.checkStillWhenKeyboardOpens("new entry", "Save", "What happened today?", "Important")
@@ -96,7 +130,7 @@ class Walkthrough {
         assertEquals("", problem)
     }
 
-    @Test fun t03_editEntryAndChecklist() {
+    private fun t03_editEntryAndChecklist() {
         waitText("Morning yoga")
         rule.onAllNodesWithText("Call home").onFirst().performClick()
         rule.waitForIdle()
@@ -117,7 +151,7 @@ class Walkthrough {
         assertTrue(e.text.contains("[x] Call home"))
     }
 
-    @Test fun t04_weekMonthQuarterAndSummary() {
+    private fun t04_weekMonthQuarterAndSummary() {
         clickText("Week")
         rule.waitForIdle()
         Qa.shot("08-week")
@@ -138,7 +172,7 @@ class Walkthrough {
         assertEquals("", problem)
     }
 
-    @Test fun t05_channelTopicAndNotes() {
+    private fun t05_channelTopicAndNotes() {
         clickText("Notes")
         rule.waitForIdle()
         Qa.shot("12-notes-empty")
@@ -165,7 +199,10 @@ class Walkthrough {
         Qa.shot("15-topic-composer-keyboard")
         val send = Qa.boundsOfDesc("Save note")
         Qa.log("send button with keyboard: $send")
-        assertTrue("Send button hidden by keyboard", send != null && Qa.screen.contains(send))
+        val ime = Qa.imeBounds()
+        Qa.log("keyboard window: $ime")
+        assertTrue("Send button hidden by keyboard: send=$send keyboard=$ime", send != null && Qa.screen.contains(send) && (ime == null || send.bottom <= ime.top))
+        assertTrue("Send button too small, cut off: $send", send!!.height() >= 100)
         rule.onNodeWithContentDescription("Save note").performClick()
         waitText("Vitamin D low")
         closeKeyboard()
@@ -181,7 +218,7 @@ class Walkthrough {
         assertEquals("", problem1 + problem2 + problem3)
     }
 
-    @Test fun t06_pinGroupAndRename() {
+    private fun t06_pinGroupAndRename() {
         clickText("Notes")
         waitText("Health")
         rule.onAllNodesWithText("Health").onFirst().performTouchInput { longClick() }
@@ -208,7 +245,7 @@ class Walkthrough {
         waitText("Health and fitness")
     }
 
-    @Test fun t07_search() {
+    private fun t07_search() {
         clickText("Search")
         rule.waitForIdle()
         rule.onNode(hasSetTextAction()).performTextInput("vitamin")
@@ -219,7 +256,7 @@ class Walkthrough {
         Qa.shot("24-search-tag")
     }
 
-    @Test fun t08_deleteAndUndo() {
+    private fun t08_deleteAndUndo() {
         waitText("Morning yoga")
         rule.onNodeWithContentDescription("Edit or delete entry").performClick()
         rule.waitForIdle()
@@ -234,7 +271,7 @@ class Walkthrough {
         Qa.shot("26-undo-restored")
     }
 
-    @Test fun t09_unsavedWritingSurvivesRestart() {
+    private fun t09_unsavedWritingSurvivesRestart() {
         clickText("New entry")
         rule.waitForIdle()
         writing().performTextInput("Draft that must not be lost")
@@ -252,7 +289,7 @@ class Walkthrough {
         assertTrue(rule.activity.graph.drafts.load() == null)
     }
 
-    @Test fun t10_rotationKeepsWriting() {
+    private fun t10_rotationKeepsWriting() {
         clickText("New entry")
         rule.waitForIdle()
         writing().performTextInput("Rotation test")
@@ -268,7 +305,7 @@ class Walkthrough {
         clickText("Discard")
     }
 
-    @Test fun t11_shareAndQuickNote() {
+    private fun t11_shareAndQuickNote() {
         val ctx = Qa.instrumentation.targetContext
         ctx.startActivity(
             Intent(ctx, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
@@ -292,7 +329,7 @@ class Walkthrough {
         assertEquals("", problem)
     }
 
-    @Test fun t12_settingsAndTrash() {
+    private fun t12_settingsAndTrash() {
         rule.onAllNodes(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription, listOf("Backup and settings")))
             .onFirst().performClick()
         waitText("Backup and settings")
@@ -301,7 +338,7 @@ class Walkthrough {
         Qa.shot("33-settings-scrolled")
     }
 
-    @Test fun t13_longListsStayFast() {
+    private fun t13_longListsStayFast() {
         val s = store
         val c = s.addChannel("Long list", null)
         val t = s.topics(c).first().id

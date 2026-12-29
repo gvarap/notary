@@ -1,5 +1,6 @@
 package app.vara.ui.search
 
+import app.vara.ui.diary.FocusOnOpen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +79,7 @@ fun SearchScreen() {
     var filter by rememberSaveable { mutableStateOf(SearchFilter.ALL) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(input) { delay(200); query = input }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    FocusOnOpen(focus)
     val results = rememberQuery(query, filter) { search(query, filter) }
     val tags = rememberQuery { tagCounts() } ?: emptyList()
     val mark = LocalExtra.current.mark

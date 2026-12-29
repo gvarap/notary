@@ -53,6 +53,7 @@ import app.vara.ui.theme.LocalExtra
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
@@ -83,14 +84,25 @@ fun WritingField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, plac
     )
 }
 
-/** Puts the cursor in the writing area and shows the keyboard as soon as the editor is on screen. */
+/**
+ * Puts the cursor in the text box and shows the keyboard as soon as the screen is on top.
+ * Android ignores a request for the keyboard until the window has focus, so this waits for
+ * that and asks again until the keyboard is really showing.
+ */
 @Composable
 fun FocusOnOpen(focus: FocusRequester) {
     val keyboard = LocalSoftwareKeyboardController.current
+    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    val view = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(Unit) {
-        delay(60)
-        runCatching { focus.requestFocus() }
-        keyboard?.show()
+        snapshotFlow { windowInfo.isWindowFocused }.first { it }
+        repeat(12) {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+            delay(120)
+            val shown = androidx.core.view.ViewCompat.getRootWindowInsets(view)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            if (shown) return@LaunchedEffect
+        }
     }
 }
 
@@ -98,8 +110,9 @@ fun FocusOnOpen(focus: FocusRequester) {
 @Composable
 fun AutosaveDraft(snapshot: () -> Draft) {
     val app = LocalApp.current
+    val session = remember { app.editorSession }
     LaunchedEffect(Unit) {
-        snapshotFlow(snapshot).debounce(400).collect { d -> withContext(Dispatchers.IO) { app.graph.drafts.save(d) } }
+        snapshotFlow(snapshot).debounce(400).collect { d -> withContext(Dispatchers.IO) { app.graph.drafts.save(d, session) } }
     }
 }
 
@@ -121,16 +134,16 @@ fun EntryEditor(initial: Draft, restored: Boolean, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     val attach = rememberAttachController(onAdd = { atts += it }, onDictated = { text = text.withDictation(it) })
 
-    AutosaveDraft { initial.copy(text = text.text, starred = starred, day = day.toString(), attachments = atts.map(DraftAttachment::of)) }
+    fun snapshot() = initial.copy(text = text.text, starred = starred, day = day.toString(), attachments = atts.map(DraftAttachment::of))
+    AutosaveDraft(::snapshot)
 
     fun close() { if (dirty) askDiscard = true else onClose() }
     fun save() {
         val t = text.text.trimEnd()
         if (t.isBlank() && atts.isEmpty()) { app.toast("Write something or attach a file first"); return }
         val list = atts.toList(); val id = initial.id; val d = day; val s = starred
-        app.act { if (id == null) addEntry(d, t, s, list) else updateEntry(id, t, s, list) }
         app.diaryDay = d
-        onClose()
+        app.saveEditor(snapshot()) { if (id == null) addEntry(d, t, s, list) else updateEntry(id, t, s, list) }
     }
 
     FullScreenDialog(onDismissRequest = ::close) {
@@ -210,7 +223,7 @@ fun SummaryEditor(initial: Draft, restored: Boolean, onClose: () -> Unit) {
                     title = initial.summaryTitle ?: "Summary",
                     subtitle = "The few things to remember from this $period",
                     onClose = ::close,
-                    onConfirm = { val t = text.text; app.act { setSummary(key, t) }; onClose() },
+                    onConfirm = { val t = text.text; app.saveEditor(initial.copy(text = t)) { setSummary(key, t) } },
                 )
             },
         ) {

@@ -138,7 +138,7 @@ class ShareActivity : FragmentActivity() {
             saving = true
             val t = target
             lifecycleScope.launch {
-                val where = withContext(Dispatchers.IO) {
+                val where = try { withContext(Dispatchers.IO) {
                     // Copy shared files now: the permission to read them ends when this screen closes.
                     val atts = uris.mapNotNull { g.files.import(it) }
                     val text = buildString {
@@ -153,6 +153,11 @@ class ShareActivity : FragmentActivity() {
                         g.settings.setLastShareTopic(t.topic.id)
                         "${t.channel.name} › ${t.topic.name}"
                     }
+                } } catch (e: Exception) {
+                    // Keep the screen open with the text, so the user can try again.
+                    Toast.makeText(this@ShareActivity, "Couldn't save: ${e.message}", Toast.LENGTH_LONG).show()
+                    saving = false
+                    return@launch
                 }
                 Toast.makeText(this@ShareActivity, "Saved to $where", Toast.LENGTH_SHORT).show()
                 onDone()
