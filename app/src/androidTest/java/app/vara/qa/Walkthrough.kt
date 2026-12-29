@@ -50,7 +50,8 @@ class Walkthrough {
         repeat(6) {
             if (d.hasObject(By.text("Discard"))) tap("Discard")
             if (d.hasObject(By.text("Diary")) && d.hasObject(By.text("Search")) && !Qa.imeShown()) {
-                tap("Diary"); return
+                // The bottom tab, not the Diary filter on the search screen.
+                d.findObjects(By.text("Diary")).maxByOrNull { it.visibleBounds.top }?.click(); settle(); return
             }
             back()
         }
@@ -185,11 +186,11 @@ class Walkthrough {
     private fun pinGroupRename() {
         tap("Notes")
         d.wait(Until.findObject(By.text("Health")), 6_000); settle()
-        find(By.text("Health")).longClick(); settle()
+        runCatching { find(By.text("Health")).longClick() }.onFailure { settle(); find(By.text("Health")).longClick() }; settle()
         expect("Pin to the top"); Qa.shot("20-channel-menu")
         tap("Pin to the top")
         expect("Pinned")
-        tap("New"); tap("New group")
+        tapDesc("New channel or group"); tap("New group")
         type("Health & body")
         Qa.shot("21-new-group")
         tap("Create")
@@ -287,6 +288,7 @@ class Walkthrough {
         repeat(1500) { i -> store.addEntry(LocalDate.now().minusDays((i % 400).toLong()), "Entry $i for the long list test #bulk") }
         Qa.log("long lists: inserted 3000 rows in ${System.currentTimeMillis() - t0}ms")
         tap("Notes")
+        d.wait(Until.findObject(By.text("Long list")), 3_000) ?: d.swipe(d.displayWidth / 2, d.displayHeight * 3 / 4, d.displayWidth / 2, d.displayHeight / 4, 15)
         tap("Long list")
         val a = System.currentTimeMillis()
         tap("General")

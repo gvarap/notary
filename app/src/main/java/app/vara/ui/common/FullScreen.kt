@@ -80,6 +80,11 @@ fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Un
                 it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 it.setDimAmount(0f)
                 it.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(surface.toArgb()))
+                it.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                @Suppress("DEPRECATION")
+                it.statusBarColor = surface.toArgb()
+                @Suppress("DEPRECATION")
+                it.navigationBarColor = surface.toArgb()
                 val light = androidx.core.graphics.ColorUtils.calculateLuminance(surface.toArgb()) > 0.5
                 WindowCompat.getInsetsController(it, it.decorView).apply {
                     isAppearanceLightStatusBars = light
