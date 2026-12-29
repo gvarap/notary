@@ -3,6 +3,7 @@ package app.vara
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -117,5 +118,25 @@ class EditorLayoutTest {
             }
         }
         assertSaveFits()
+    }
+
+    @Test fun diaryModeLabelsFitOnOneLineWithLargestText() {
+        narrow(compact = false) {
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxSize()) {
+                listOf("Day", "Week", "Month", "Quarter").forEachIndexed { i, l ->
+                    SegmentedButton(
+                        selected = i == 0, onClick = {}, icon = {},
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 4),
+                    ) { app.vara.ui.common.FitText(l) }
+                }
+            }
+        }
+        for (l in listOf("Day", "Week", "Month", "Quarter")) {
+            val results = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(l).fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+            val r = results.first()
+            assertEquals("$l must stay on one line", 1, r.lineCount)
+            assertTrue("$l must not be cut off", !r.isLineEllipsized(0) && !r.hasVisualOverflow)
+        }
     }
 }
