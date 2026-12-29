@@ -50,6 +50,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.isSpecified
 
@@ -66,6 +67,7 @@ fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Un
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val surface = MaterialTheme.colorScheme.surface
         SideEffect {
             window?.let {
                 it.setWindowAnimations(0)
@@ -77,6 +79,12 @@ fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Un
                 // show the app's own colour instead of black strips.
                 it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 it.setDimAmount(0f)
+                it.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(surface.toArgb()))
+                val light = androidx.core.graphics.ColorUtils.calculateLuminance(surface.toArgb()) > 0.5
+                WindowCompat.getInsetsController(it, it.decorView).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
             }
         }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
