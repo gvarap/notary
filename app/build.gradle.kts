@@ -32,6 +32,8 @@ android {
         versionCode = versionCodeComputed
         versionName = versionNameProp
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Phones (64-bit and older 32-bit ARM) and x86_64 emulators. 32-bit x86 is left out to keep the APK smaller.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {

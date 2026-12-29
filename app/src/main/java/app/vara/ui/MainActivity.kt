@@ -89,6 +89,7 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(s.appLock) {
                 if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!s.appLock)
                 AppLock.enabled = s.appLock
+                if (s.appLock && AppLock.locked) authenticate()
             }
             VaraTheme(compact = s.compact) {
                 CompositionLocalProvider(LocalApp provides state) {
